@@ -5,6 +5,8 @@
 import { API_PROVIDERS, USER } from "../../../common/constants"
 import { ChatMessage, InferenceUsage } from "../types"
 
+import { takesSuffix } from "./native-fim"
+
 /** OpenAI's completions API rejects more than four stop sequences. */
 const MAX_HOSTED_STOP_SEQUENCES = 4
 
@@ -30,6 +32,8 @@ export interface StreamBodyOpenAI extends RequestBodyBase {
   max_tokens?: number
   /** llama.cpp: reuse the evaluated prompt of the request before. */
   cache_prompt?: boolean
+  /** DeepSeek and Mistral: the text after the hole. */
+  suffix?: string
 }
 
 export type FimRequestBody = RequestBodyBase | RequestOptionsOllama | StreamBodyOpenAI
@@ -107,6 +111,8 @@ export interface FimRequestOptions {
   model: string
   keepAlive?: string | number
   stop?: string[]
+  /** The text after the hole, for endpoints that take it apart from `prompt`. */
+  suffix?: string
   /** Set when `prompt` is this chat already rendered with its template. */
   messages?: ChatMessage[]
 }
@@ -155,6 +161,7 @@ export function createStreamRequestBodyFim(
       return {
         model: options.model,
         prompt,
+        ...(options.suffix && takesSuffix(provider) ? { suffix: options.suffix } : {}),
         stream: true,
         temperature: options.temperature,
         max_tokens: maxTokens,

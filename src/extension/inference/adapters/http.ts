@@ -32,6 +32,7 @@ import {
 } from "./fim-dialects"
 import { fluencyChat } from "./fluency"
 import { logRequest, responseError, streamJsonLines } from "./json-stream"
+import { splitFimPrompt, takesSuffix } from "./native-fim"
 
 const LIST_TIMEOUT_MS = 6_000
 
@@ -114,8 +115,12 @@ export class HttpInferenceProvider implements InferenceProvider {
     options?: InferenceOptions
   ): AsyncGenerator<FimChunk> {
     const kind = this._config.provider
-    const body = createStreamRequestBodyFim(kind, request.prompt, {
+    const { prompt, suffix } = takesSuffix(kind)
+      ? splitFimPrompt(request)
+      : { prompt: request.prompt, suffix: undefined }
+    const body = createStreamRequestBodyFim(kind, prompt, {
       model: request.model,
+      suffix,
       numPredictFim: request.maxTokens ?? -1,
       temperature: request.temperature,
       keepAlive: request.keepAlive,
