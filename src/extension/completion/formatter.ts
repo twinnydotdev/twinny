@@ -130,7 +130,27 @@ export class CompletionFormatter {
     return fragment && extended ? trimmed.slice(before.length) : completion
   }
 
-  /** Drop the part of the completion that repeats what follows the cursor. */
+  /** How many brackets the text opens, outside strings, and does not close. */
+  private countOpenBrackets(text: string): number {
+    const open: string[] = []
+    let quote = ""
+    for (const char of text) {
+      if (QUOTES.includes(char)) {
+        if (!quote) quote = char
+        else if (char === quote) quote = ""
+      } else if (!quote) {
+        if (OPENING_BRACKETS.includes(char)) open.push(char)
+        else if (BRACKET_PAIRS[open[open.length - 1]] === char) open.pop()
+      }
+    }
+    return open.length
+  }
+
+  /**
+   * Drop the part of the completion that repeats what follows the cursor.
+   * Closing punctuation stays when the completion opened the bracket it
+   * closes: `foo(|)` completed with `bar(x)` needs both.
+   */
   protected removeDuplicateText(): this {
     const after = this.normalize(this.textAfterCursor)
     if (!after || !this.completion) return this
@@ -138,10 +158,18 @@ export class CompletionFormatter {
     const maxLength = Math.min(this.completion.length, after.length)
 
     for (let length = maxLength; length > 0; length--) {
-      if (this.completion.slice(-length) === after.slice(0, length)) {
-        this.completion = this.completion.slice(0, -length)
-        break
+      const overlap = after.slice(0, length)
+      if (this.completion.slice(-length) !== overlap) continue
+
+      const kept = this.completion.slice(0, -length)
+      if (
+        !/\w/.test(overlap) &&
+        this.countOpenBrackets(kept) > this.countOpenBrackets(this.completion)
+      ) {
+        continue
       }
+      this.completion = kept
+      break
     }
 
     return this

@@ -5,6 +5,8 @@
 import { API_PROVIDERS, USER } from "../../../common/constants"
 import { ChatMessage, InferenceUsage } from "../types"
 
+import { hasFimMarkers, takesSuffix } from "./native-fim"
+
 /** OpenAI's completions API rejects more than four stop sequences. */
 const MAX_HOSTED_STOP_SEQUENCES = 4
 
@@ -30,6 +32,8 @@ export interface StreamBodyOpenAI extends RequestBodyBase {
   max_tokens?: number
   /** llama.cpp: reuse the evaluated prompt of the request before. */
   cache_prompt?: boolean
+  /** DeepSeek and Mistral: the text after the hole. */
+  suffix?: string
 }
 
 export type FimRequestBody = RequestBodyBase | RequestOptionsOllama | StreamBodyOpenAI
@@ -107,6 +111,8 @@ export interface FimRequestOptions {
   model: string
   keepAlive?: string | number
   stop?: string[]
+  /** The text after the hole, for endpoints that take it apart from `prompt`. */
+  suffix?: string
   /** Set when `prompt` is this chat already rendered with its template. */
   messages?: ChatMessage[]
 }
@@ -129,8 +135,9 @@ export function createStreamRequestBodyFim(
         prompt,
         stream: true,
         keep_alive: options.keepAlive === "-1" ? -1 : options.keepAlive,
-        // The prompt is already a chat: Ollama must not template it again.
-        ...(options.messages ? { raw: true } : {}),
+        // Already a chat or marked for the model: Ollama must not template it
+        // again. Other text may be a custom template that needs the model's.
+        ...(options.messages || hasFimMarkers(prompt) ? { raw: true } : {}),
         options: {
           temperature: options.temperature,
           num_predict: options.numPredictFim,
@@ -155,6 +162,7 @@ export function createStreamRequestBodyFim(
       return {
         model: options.model,
         prompt,
+        ...(options.suffix && takesSuffix(provider) ? { suffix: options.suffix } : {}),
         stream: true,
         temperature: options.temperature,
         max_tokens: maxTokens,
