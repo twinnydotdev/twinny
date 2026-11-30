@@ -5,7 +5,7 @@
 import { API_PROVIDERS, USER } from "../../../common/constants"
 import { ChatMessage, InferenceUsage } from "../types"
 
-import { takesSuffix } from "./native-fim"
+import { hasFimMarkers, takesSuffix } from "./native-fim"
 
 /** OpenAI's completions API rejects more than four stop sequences. */
 const MAX_HOSTED_STOP_SEQUENCES = 4
@@ -135,8 +135,9 @@ export function createStreamRequestBodyFim(
         prompt,
         stream: true,
         keep_alive: options.keepAlive === "-1" ? -1 : options.keepAlive,
-        // The prompt is already a chat: Ollama must not template it again.
-        ...(options.messages ? { raw: true } : {}),
+        // Already a chat or marked for the model: Ollama must not template it
+        // again. Other text may be a custom template that needs the model's.
+        ...(options.messages || hasFimMarkers(prompt) ? { raw: true } : {}),
         options: {
           temperature: options.temperature,
           num_predict: options.numPredictFim,

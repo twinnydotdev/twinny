@@ -248,6 +248,27 @@ suite("FIM templates", () => {
     )
   })
 
+  test("sends Ollama a prompt that already has FIM markers as is", () => {
+    const raw = (prompt: string, provider = "ollama") =>
+      (createStreamRequestBodyFim(provider, prompt, {
+        model: "m",
+        numPredictFim: 10
+      }) as unknown as Record<string, unknown>).raw
+    for (const prompt of [
+      "<fim_prefix>a<fim_suffix>b<fim_middle>",
+      "<repo_name>r\n<file_sep>f.ts\nx\n<fim_prefix>a<fim_suffix>b<fim_middle>",
+      "<|file_sep|>f.ts\n<|fim_prefix|>a<|fim_suffix|>b<|fim_middle|>",
+      "<｜fim▁begin｜>a<｜fim▁hole｜>b<｜fim▁end｜>",
+      "<PRE> a <SUF> b <MID>",
+      "[SUFFIX]b[PREFIX]a"
+    ]) {
+      assert.strictEqual(raw(prompt), true, prompt)
+    }
+    assert.strictEqual(raw("Complete this code: const a ="), undefined)
+    assert.strictEqual(raw("const marker = \"<fim_prefix>\""), undefined)
+    assert.strictEqual(raw("<fim_prefix>a<fim_suffix>b<fim_middle>", "lmstudio"), undefined)
+  })
+
   test("sends a chat-only FIM model's chat as the chat, never templated twice", () => {
     const messages = getFimChat("qwen3-coder", undefined, "FIM")!
     const body = (provider: string, withChat: boolean) =>
@@ -257,6 +278,7 @@ suite("FIM templates", () => {
         ...(withChat ? { messages } : {})
       }) as unknown as Record<string, unknown>
     assert.strictEqual(body("ollama", true).raw, true)
+    // Plain text may be a custom template that needs the model's own.
     assert.ok(!("raw" in body("ollama", false)))
     assert.deepStrictEqual(body("litellm", true).messages, messages)
     assert.deepStrictEqual(body("litellm", false).messages, [

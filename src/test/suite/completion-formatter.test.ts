@@ -252,6 +252,25 @@ suite("Completion formatter", () => {
     )
   })
 
+  test("keeps a closing bracket the completion needs when the same one follows", async () => {
+    const format = async (before: string, after: string, completion: string) => {
+      const document = await vscode.workspace.openTextDocument({ content: before + after })
+      editor = await vscode.window.showTextDocument(document)
+      const position = document.positionAt(before.length)
+      return new CompletionFormatter(editor, position).format(completion)
+    }
+    assert.strictEqual(await format("foo(", ")", "bar(x)"), "bar(x)")
+    assert.strictEqual(await format("a[", "]", "b[0]"), "b[0]")
+    assert.strictEqual(await format("foo(a[", "])", "b(c[0])"), "b(c[0])")
+    assert.strictEqual(await format("foo(", "))", "a(b(c))"), "a(b(c))")
+    assert.strictEqual(await format("foo(\n  ", ")", "bar(x)"), "bar(x)")
+    // Closers the completion did not open are still dropped.
+    assert.strictEqual(await format("foo(", ")", "x)"), "x")
+    assert.strictEqual(await format("foo(", ")", "bar(x))"), "bar(x)")
+    // So is a repeat that is more than closing punctuation.
+    assert.strictEqual(await format("", "test');", "console.log('test');"), "console.log('")
+  })
+
   test("drops a completion that rewrites the text after the cursor", async () => {
     const document = await vscode.workspace.openTextDocument({
       content: "  hasVotedMany: (args: SerializedHeimdallLink[]) =>",

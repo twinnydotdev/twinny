@@ -28,6 +28,14 @@ export interface FimSides {
 export const takesSuffix = (provider: string) =>
   provider === API_PROVIDERS.Deepseek || provider === API_PROVIDERS.Mistral
 
+/** Whether a template has already put a model's markers round the hole. */
+export const hasFimMarkers = (prompt: string) =>
+  (prompt.startsWith(SUFFIX_FIRST.open) && prompt.includes(SUFFIX_FIRST.hole)) ||
+  PREFIX_FIRST.some(
+    ({ open, hole, end }) =>
+      prompt.includes(open) && prompt.includes(hole) && prompt.trimEnd().endsWith(end)
+  )
+
 /**
  * The text before the hole, with the context and header the template put
  * in front of it, and the text after. A prompt with no markers (the end of
@@ -57,11 +65,7 @@ export const splitFimPrompt = ({
   // Marked, but with more tokens before the hole (repository-level prompts,
   // context between file separators). Those mean nothing here, so only the
   // text either side of the cursor goes.
-  const marked =
-    (prompt.startsWith(SUFFIX_FIRST.open) && prompt.includes(SUFFIX_FIRST.hole)) ||
-    PREFIX_FIRST.some(
-      ({ open, hole, end }) =>
-        prompt.includes(open) && prompt.includes(hole) && prompt.trimEnd().endsWith(end)
-    )
-  return marked && prefix !== undefined ? { prompt: prefix, suffix } : { prompt }
+  return hasFimMarkers(prompt) && prefix !== undefined
+    ? { prompt: prefix, suffix }
+    : { prompt }
 }
