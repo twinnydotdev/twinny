@@ -11,6 +11,16 @@
  * hands back the key that asked for it: a code proves nothing a key does
  * not. Everything lives in memory and is bounded, per key name and in
  * total, so a busy key cannot fill it.
+ *
+ * The same code carries someone the other way, from the page to their
+ * editor, through the route an invite link uses:
+ *
+ *   page     → POST /twinny/v1/page-link { } with its key  → { code, expiresAt }
+ *   page     opens vscode://rjmacarthy.twinny/join?url=<gateway>&code=<code>
+ *   VS Code  → POST /twinny/v1/join { code }               → { key, name, admin }   (once)
+ *
+ * so an extension that can open an invite can open this, and no seat is
+ * taken: it is the key the page is already signed in with.
  */
 import { randomBytes } from "node:crypto"
 
@@ -31,6 +41,9 @@ export interface PageLinkOpened {
   key: string
   name: string
 }
+
+/** Whether a code is shaped like one of these (an invite's is not), so the join route can tell which it was handed. */
+export const isPageLinkCode = (code: unknown): code is string => typeof code === "string" && CODE_PATTERN.test(code)
 
 export class PageLinks {
   private readonly _records = new Map<string, Record_>()

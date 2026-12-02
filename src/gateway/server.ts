@@ -71,7 +71,7 @@ import { KeyStore } from "./keys"
 import { LicenseStore } from "./license"
 import { GatewayLog } from "./log"
 import type { GatewayMetrics } from "./metrics"
-import { PageLinks } from "./page-links"
+import { isPageLinkCode, PageLinks } from "./page-links"
 import { PeerRegistry } from "./peers"
 import {
   readJsonBody,
@@ -1548,12 +1548,30 @@ export class GatewayServer {
       return
     }
     const invites = this._options.invites
-    if (!invites) {
-      sendMessage(res, 404, "This gateway does not accept invites.")
-      return
-    }
     try {
       const body = await readJsonBody(req, 4 * 1024)
+      // A code the gateway's page made for the key it is signed in with: that key, once, and no new one.
+      if (isPageLinkCode(body.code)) {
+        const opened = this._pageLinks.open(body.code)
+        if (!opened) {
+          sendMessage(res, 410, "This link was used already or has expired. Choose Open in VS Code on the gateway's page again.")
+          return
+        }
+        // Revoked or unseated in the minute since: say why, as the key would.
+        const auth = this.authenticate(`Bearer ${opened.key}`)
+        if ("refused" in auth) {
+          sendError(res, new InferenceError("authentication", auth.refused))
+          return
+        }
+        this._options.log.info({ event: "page-link.joined", key: opened.name })
+        this.audit(req, opened.name, "editor.connected", opened.name, { link: true, ...(auth.admin ? { admin: true } : {}) })
+        sendJson(res, 201, { key: opened.key, name: opened.name, admin: auth.admin === true })
+        return
+      }
+      if (!invites) {
+        sendMessage(res, 404, "This gateway does not accept invites.")
+        return
+      }
       const result = invites.redeem(body.code, body.machine, (invite) => {
         this._options.keys.reload()
         const existing = this._options.keys
