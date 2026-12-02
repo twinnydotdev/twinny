@@ -14,7 +14,7 @@ import { candidatesFor, describeModel, discoverServers, parseBackendOption, pick
 import { applyBackendOption, starterConfig, starterModels, StarterOptions } from "../../gateway/init"
 import { locateConfig, rememberConfig, rememberedConfig, tildify } from "../../gateway/locate"
 import { isServeFlag } from "../../gateway/quickstart"
-import { BannerPrinter, palette, prettyLogLine, Tui, visibleLength } from "../../gateway/tui"
+import { BannerPrinter, decoding, GREETINGS, IntroFilm, palette, prettyLogLine, Tui, visibleLength, wordmark, wordmarkFrame } from "../../gateway/tui"
 
 import { Backend, startBackend } from "./support/backend"
 
@@ -149,6 +149,196 @@ suite("quickstart model discovery", () => {
     assert.match(text, /✓ Wrote a file 3 aliases/)
     assert.match(text, /╭─ Admin key ─+╮\n {2}│ {2}tsk_abc +│\n/)
     assert.ok(!text.includes(ESC), "no escape codes without a TTY")
+  })
+
+  test("the intro tunes the wordmark in on a colour terminal and is the plain heading anywhere else", async () => {
+    const strip = (text: string) => text.replace(new RegExp(`${ESC}\\[[0-9;]*m`, "g"), "")
+    const rows = wordmark()
+    assert.strictEqual(rows.length, 3)
+    assert.ok(rows[0].length <= 30, "a small mark")
+    assert.ok(rows.every((row) => row.length === rows[0].length), "every row the same width")
+    assert.deepStrictEqual(wordmarkFrame(rows, -1, false).join(""), "", "nothing before the sweep starts")
+    assert.deepStrictEqual(wordmarkFrame(rows, rows[0].length + 100, false).map(strip), rows, "the settled sweep is the whole mark")
+
+    for (const scale of [1, 2]) {
+      const film = new IntroFilm(scale)
+      assert.strictEqual(film.frame(0).map(strip).join("").trim(), "", "an empty screen to begin with")
+      const settled = film.frame(film.length)
+      assert.strictEqual(settled.length, film.height / 2)
+      assert.ok(settled.every((row) => strip(row).length === film.width), "every row the canvas wide")
+      assert.deepStrictEqual(film.frame(film.length + 5000), settled, "nothing moves once it has settled")
+      assert.deepStrictEqual(film.frame(700), film.frame(700), "the same film every run")
+      assert.notDeepStrictEqual(film.frame(700), settled)
+      assert.ok(!settled.join("").includes("255;255;255"), "and nothing is still white-hot")
+      const twinkles = [0, 200, 400, 600, 800].map((ms) => film.twinkle(ms))
+      assert.ok(twinkles.every((frame) => frame.length === settled.length && frame.every((row) => strip(row).length === film.width)), "twinkling keeps the canvas")
+      assert.ok(twinkles.slice(1).every((frame) => frame.join("") !== settled.join("")), "the settled mark twinkles")
+      assert.ok(new Set(twinkles.map((frame) => frame.join(""))).size > 3, "and not in one place")
+      assert.deepStrictEqual(film.twinkle(300), film.twinkle(300), "the same twinkles every run")
+      // Each letter's pixel lands where the wordmark has it: a pixel in from the edge, scaled.
+      const lit = settled.map(strip)
+      rows.forEach((row, y) => Array.from(row, (cell, x) => cell !== " " && assert.notStrictEqual(lit[y * scale + (cell === "▄" ? scale - 1 : 0)][1 + x * scale], " ", `${scale}x ${x},${y}`)))
+      // Before a letter is decoded its place holds some other glyph, and not the same one for long.
+      const alien = [40, 110, 180].map((ms) => film.frame(ms).map(strip).join("\n"))
+      assert.ok(alien.every((frame) => frame.trim() && frame !== lit.join("\n")), "an alien word first")
+      assert.ok(new Set(alien).size === alien.length, "that keeps changing")
+    }
+    for (const greeting of GREETINGS) assert.ok(Math.max(new IntroFilm().width, greeting.length) + 4 <= 80, "fits a standard terminal")
+
+    const screen = (tty: boolean, env: NodeJS.ProcessEnv, columns = 100) => {
+      const out: string[] = []
+      const tui = new Tui({
+        stdin: Object.assign(new Readable({ read() {} }), { isTTY: tty }) as never,
+        stdout: Object.assign(new Writable({ write(chunk: Buffer, _e: string, cb: () => void) { out.push(chunk.toString()); cb() } }), { isTTY: tty, columns }) as never,
+        env
+      })
+      return { tui, text: () => out.join("") }
+    }
+    for (const [tty, env, columns] of [[false, {}, 100], [true, { NO_COLOR: "1" }, 100], [true, { TWINNY_ASCII: "1" }, 100], [true, {}, 28]] as Array<[boolean, NodeJS.ProcessEnv, number]>) {
+      const heading = screen(tty, env, columns)
+      heading.tui.title("twinny-server 1.2.3", "setup")
+      const plain = screen(tty, env, columns)
+      await plain.tui.intro("twinny-server 1.2.3", "setup", GREETINGS[0], 0)
+      assert.strictEqual(plain.text(), heading.text(), JSON.stringify(env))
+    }
+
+    const listeners = process.listenerCount("SIGINT")
+    for (const [env, columns, mark] of [[{ COLORTERM: "truecolor" }, 100, `${ESC}[38;2;`], [{ COLORTERM: "truecolor" }, 140, `${ESC}[38;2;`], [{}, 100, `${ESC}[22;32m`]] as Array<[NodeJS.ProcessEnv, number, string]>) {
+      const animated = screen(true, env, columns)
+      await animated.tui.intro("twinny-server 1.2.3", "setup", GREETINGS[0], 0)
+      const text = animated.text()
+      assert.ok(text.includes(mark), "24-bit colour where the terminal has it, the plain sweep where not")
+      assert.ok(text.includes(GREETINGS[0]), "the greeting is typed out in full")
+      assert.ok(text.indexOf("▀") < text.indexOf("Welcome") && text.indexOf("Welcome") < text.lastIndexOf("twinny-server"), "wordmark, greeting, then the heading")
+      assert.ok(text.lastIndexOf(`${ESC}[?25h`) > text.lastIndexOf(`${ESC}[?25l`), "the cursor is given back")
+      if (env.COLORTERM) assert.strictEqual(new Set(text.split("\n").filter((line) => line.includes("▀")).map((line) => strip(line.split(`${ESC}[2K`).pop() ?? "").length)).size, 1, "every frame the same width")
+    }
+    const narrow = screen(true, { COLORTERM: "truecolor" }, 44)
+    await narrow.tui.intro("twinny-server 1.2.3", "setup", undefined, 0)
+    assert.ok(narrow.text().includes("▀") && !/Welcome|Croeso/.test(narrow.text()), "a narrow window gets the mark without a greeting it has no room for")
+    assert.strictEqual(process.listenerCount("SIGINT"), listeners, "and so is Ctrl-C")
+  })
+
+  test("a start on a terminal decodes the wordmark above the banner once, and what is printed meanwhile waits its turn", async () => {
+    const terminal = (env: NodeJS.ProcessEnv) => {
+      const out: string[] = []
+      const tui = new Tui({
+        stdin: Object.assign(new Readable({ read() {} }), { isTTY: true }) as never,
+        stdout: Object.assign(new Writable({ write(chunk: Buffer, _e: string, cb: () => void) { out.push(chunk.toString()); cb() } }), { isTTY: true, columns: 100 }) as never,
+        env
+      })
+      return { tui, banner: new BannerPrinter(tui, "/home/me"), out, text: () => out.join("").replace(new RegExp(`${ESC}\\[[0-9;?]*[A-Za-z]`, "g"), "") }
+    }
+    const start = (banner: BannerPrinter) => {
+      banner.out("Twinny gateway 1.2.3 listening on http://127.0.0.1:8765")
+      banner.out("  admin:    http://127.0.0.1:8765/admin")
+      banner.out("  protocol: v1 at /twinny/v1")
+    }
+    const exits = process.listenerCount("exit")
+    Tui.introduced = false
+    try {
+      const marked = terminal({ COLORTERM: "truecolor" })
+      assert.strictEqual(marked.tui.marks, true)
+      start(marked.banner)
+      marked.banner.after(() => marked.out.push("a log line\n"))
+      marked.banner.out("  backend:  ollama answers (12 ms)")
+      assert.ok(!marked.text().includes("Listening") && !marked.text().includes("a log line"), "nothing overtakes the wordmark")
+      await new Promise((resolve) => setTimeout(resolve, 1200))
+      const text = marked.text()
+      assert.ok(text.indexOf("▀") >= 0 && text.indexOf("▀") < text.indexOf("Listening"), "the wordmark, then the banner")
+      assert.match(text, /● Listening on http:\/\/127\.0\.0\.1:8765 {2}· v1 {2}· 1\.2\.3\n/, "the version moves beside the address")
+      assert.ok(!text.includes("twinny-server 1.2.3"), "the wordmark is the name")
+      assert.ok(text.indexOf("Admin page") < text.indexOf("a log line") && text.indexOf("a log line") < text.indexOf("ollama answers"), "then what waited, in the order it came")
+      assert.strictEqual(marked.tui.marks, false, "once a process")
+      assert.strictEqual(process.listenerCount("exit"), exits, "nothing left listening for the exit")
+
+      // A second banner in the same process, a terminal without 24-bit colour: the banner as it always was, at once.
+      for (const env of [{ COLORTERM: "truecolor" }, {}] as NodeJS.ProcessEnv[]) {
+        const again = terminal(env)
+        start(again.banner)
+        again.banner.flush()
+        assert.match(again.text(), /^\n {2}twinny-server 1\.2\.3\n {2}● Listening on http:\/\/127\.0\.0\.1:8765 {2}· v1\n/)
+        assert.ok(!again.text().includes("▀"))
+        Tui.introduced = false
+      }
+    } finally {
+      Tui.introduced = false
+    }
+  })
+
+  test("the greeting is decoded from the left, a few letters of cipher ahead of the readable ones", () => {
+    const greeting = "Welcome to twinny."
+    assert.deepStrictEqual(decoding(greeting, greeting.length, 3), [greeting, ""])
+    const [clear, cipher] = decoding(greeting, 5, 3)
+    assert.strictEqual(clear, "Welco")
+    assert.strictEqual(cipher.length, 6)
+    assert.strictEqual(cipher[2], " ", "spaces stay spaces")
+    assert.ok(!/[a-z]/.test(cipher), cipher)
+    assert.notStrictEqual(decoding(greeting, 5, 4)[1], cipher, "the cipher changes from tick to tick")
+    assert.strictEqual(decoding(greeting, -6, 0)[0], "")
+  })
+
+  test("a long list is picked from a few rows at a time, narrowed by typing; a short one keeps its shortcuts", async () => {
+    const keyboard = () => {
+      const out: string[] = []
+      const stdin = Object.assign(new Readable({ read() {} }), { isTTY: true, isRaw: false, setRawMode() { return stdin } })
+      const tui = new Tui({
+        stdin: stdin as never,
+        stdout: Object.assign(new Writable({ write(chunk: Buffer, _e: string, cb: () => void) { out.push(chunk.toString()); cb() } }), { isTTY: true, columns: 100 }) as never,
+        env: { NO_COLOR: "1" }
+      })
+      const press = async (...keys: string[]) => {
+        for (const key of keys) {
+          stdin.emit("data", key)
+          await new Promise((resolve) => setImmediate(resolve))
+        }
+      }
+      return { tui, press, text: () => out.join(""), clear: () => out.splice(0) }
+    }
+    const models = Array.from({ length: 30 }, (_, i) => ({ label: i === 17 ? "qwen3-coder:30b" : `model-${i}`, value: i }))
+    const DOWN = `${ESC}[B`
+    const UP = `${ESC}[A`
+
+    const long = keyboard()
+    const picked = long.tui.select("Chat model", models, 0, "answers in the sidebar")
+    assert.strictEqual((long.text().match(/model-\d+/g) ?? []).length, 5, "five rows of thirty")
+    assert.match(long.text(), /↓ 25 more/)
+    assert.match(long.text(), /type to filter/)
+    long.clear()
+    await long.press(DOWN, DOWN, DOWN, DOWN, DOWN, DOWN)
+    assert.match(long.text(), /❯ model-6\b/, "the rows follow the pointer")
+    assert.match(long.text(), /↑ 2 more · ↓ 23 more/)
+    long.clear()
+    await long.press("q", "w")
+    assert.match(long.text(), /❯ qwen3-coder:30b/)
+    assert.match(long.text(), /matching "qw"/)
+    await long.press("z")
+    assert.match(long.text(), /nothing matches "qwz"/)
+    await long.press("\r", String.fromCharCode(0x7f), "\r")
+    assert.strictEqual(await picked, 17, "Enter on nothing waits; Backspace widens; Enter picks")
+    assert.match(long.text(), /✓ Chat model qwen3-coder:30b\n$/, "and the list folds into one line")
+
+    const wrapped = keyboard()
+    const cancelled = assert.rejects(wrapped.tui.select("Chat model", models), /Cancelled/)
+    await wrapped.press(UP)
+    assert.match(wrapped.text(), /❯ model-29/)
+    await wrapped.press(ESC)
+    await cancelled
+
+    const cleared = keyboard()
+    const kept = cleared.tui.select("Chat model", models)
+    await cleared.press("9", ESC, "\r")
+    assert.strictEqual(await kept, 0, "Esc clears a filter before it cancels")
+
+    const short = keyboard()
+    const few = short.tui.select("Models", [{ label: "Use the suggested ones", value: "a" }, { label: "Choose each one", value: "b" }])
+    assert.ok(!short.text().includes("type to filter"))
+    await short.press("j", "\r")
+    assert.strictEqual(await few, "b")
+    const digit = keyboard()
+    const second = digit.tui.select("Models", [{ label: "one", value: 1 }, { label: "two", value: 2 }, { label: "three", value: 3 }])
+    await digit.press("3", "\r")
+    assert.strictEqual(await second, 3)
   })
 
   test("on a colour terminal the serve banner is grouped, home paths shortened and notes last; other lines wait for it", () => {
