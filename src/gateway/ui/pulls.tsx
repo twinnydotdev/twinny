@@ -2630,6 +2630,9 @@ const IssuesPanel = ({ host, overview, base, apiKey, review, onChanged }: { host
 /*  The page                                                                  */
 /* -------------------------------------------------------------------------- */
 
+/** The last overview each host's page showed, by its API and the key that read it; gone with the tab. */
+const SEEN = new Map<string, Overview>()
+
 /**
  * A pull-request plugin's page. `member` is a developer the plugin is
  * shared with: the same pulls, reviews and issues, without the panels that
@@ -2638,7 +2641,8 @@ const IssuesPanel = ({ host, overview, base, apiKey, review, onChanged }: { host
 export const PullsPanel = ({ host, apiKey, member = false }: { host: PullsHost; apiKey: string; member?: boolean }) => {
   const words = WORDS[host]
   const base = `/twinny/v1/admin/plugins/${host}/api`
-  const [overview, setOverview] = useState<Overview | null>(null)
+  // Coming back to a host shows what it showed last straight away; the fresh list replaces it when it arrives.
+  const [overview, setOverview] = useState<Overview | null>(() => SEEN.get(`${base}\n${apiKey}`) ?? null)
   const [error, setError] = useState<string | undefined>()
   const [filters, setFilters] = useStoredState<PullFilters>(`twinny-server.pulls.${host}`, DEFAULT_PULL_FILTERS, isPullFilters)
   const [search, setSearch] = useState("")
@@ -2658,7 +2662,9 @@ export const PullsPanel = ({ host, apiKey, member = false }: { host: PullsHost; 
 
   const load = useCallback(async () => {
     try {
-      setOverview(await api<Overview>(`${base}/`, apiKey))
+      const fresh = await api<Overview>(`${base}/`, apiKey)
+      SEEN.set(`${base}\n${apiKey}`, fresh)
+      setOverview(fresh)
       setError(undefined)
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) setError(e.message)
@@ -2712,6 +2718,36 @@ export const PullsPanel = ({ host, apiKey, member = false }: { host: PullsHost; 
     if (ignoredCount === 0) setShowIgnored(false)
   }, [ignoredCount])
   const ignore = (key: string, on: boolean) => setIgnored((current) => (on ? [...current.filter((entry) => entry !== key), key] : current.filter((entry) => entry !== key)))
+
+  // Reviews started from the list: the request stays open until the model is done, so the row
+  // shows "model reviewing" from the server's list and the answer is read on the pull's page.
+  const [starting, setStarting] = useState<Set<string>>(() => new Set())
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({})
+  const startReview = (repoId: string, number: number, key: string) => {
+    setStarting((current) => new Set(current).add(key))
+    setRowErrors((current) => Object.fromEntries(Object.entries(current).filter(([row]) => row !== key)))
+    const request = api<{ review: ReviewRecord }>(`${base}/repos/${repoId}/pulls/${number}/review`, apiKey, { method: "POST" })
+    // Long enough for the server to list the pull as reviewing.
+    const listed = setTimeout(() => void load(), 600)
+    request
+      .then((answer) => {
+        if (answer.review.status === "failed") setRowErrors((current) => ({ ...current, [key]: answer.review.error || "The review failed." }))
+      })
+      .catch(async (e: unknown) => {
+        // A lost request (a proxy's timeout, a sleeping laptop) while the server reviews on is not a failure.
+        const now = await api<Overview>(`${base}/`, apiKey).catch(() => undefined)
+        if (!now?.repos.some((repo) => repo.id === repoId && repo.reviewing.includes(number))) setRowErrors((current) => ({ ...current, [key]: messageOf(e) }))
+      })
+      .finally(() => {
+        clearTimeout(listed)
+        setStarting((current) => {
+          const next = new Set(current)
+          next.delete(key)
+          return next
+        })
+        void load()
+      })
+  }
 
   /** Everything but the quick view and the drafts switch, so the chip counts say what each view would show. */
   const narrowedWithDrafts = useMemo(() => {
@@ -2864,17 +2900,20 @@ export const PullsPanel = ({ host, apiKey, member = false }: { host: PullsHost; 
 
       <div className="tabs" role="tablist" aria-label={`${HOST_NAMES[host]} sections`}>
         <button type="button" role="tab" aria-selected={shown === "pulls"} className={shown === "pulls" ? "on" : ""} onClick={() => setTab("pulls")}>
+          {shown === "pulls" && <i className="mark" aria-hidden="true" />}
           {words.nouns[0].toUpperCase() + words.nouns.slice(1)}
           <span className="tab-count">{fmt(totals.all)}</span>
         </button>
         {hasIssues && (
           <button type="button" role="tab" aria-selected={shown === "issues"} className={shown === "issues" ? "on" : ""} onClick={() => setTab("issues")}>
+            {shown === "issues" && <i className="mark" aria-hidden="true" />}
             Issues
             <span className="tab-count">{fmt(issueCount)}</span>
           </button>
         )}
         {!member && (
           <button type="button" role="tab" aria-selected={shown === "setup"} className={shown === "setup" ? "on" : ""} onClick={() => setTab("setup")} title={troubled ? `${countOf(troubled, words)} cannot sync` : undefined}>
+          {shown === "setup" && <i className="mark" aria-hidden="true" />}
             Setup
             {troubled > 0 ? <span className="tab-count bad">{fmt(troubled)}</span> : <span className="tab-count">{fmt(overview.repos.length)}</span>}
           </button>
@@ -3006,7 +3045,11 @@ export const PullsPanel = ({ host, apiKey, member = false }: { host: PullsHost; 
                   </tr>
                 </thead>
                 <tbody>
-                  {pulls.map(({ repo, pull, key }) => (
+                  {pulls.map(({ repo, pull, brief, key }) => {
+                    const reviewingRow = starting.has(key) || repo.reviewing.includes(pull.number)
+                    const reviewed = brief?.status === "done" && !brief.stale
+                    const cannotReview = !overview.review.available ? "This gateway offers plugins no models" : !overview.review.alias ? "No chat model is served" : undefined
+                    return (
                     <tr
                       key={key}
                       className={`pull-row ${waitingForMe(pull, me) ? "needs-me" : ""} ${ignoredKeys.has(key) ? "ignored" : ""}`}
@@ -3043,12 +3086,13 @@ export const PullsPanel = ({ host, apiKey, member = false }: { host: PullsHost; 
                               <span className="pull-branches" title={`${pull.headRef} → ${pull.baseRef}`}>
                                 {pull.headRef} <span className="arrow">→</span> {pull.baseRef}
                               </span>
-                              {repo.reviewing.includes(pull.number) && (
+                              {reviewingRow && (
                                 <span className="reviewing-now" role="status">
                                   <i className="pulse" />
                                   model reviewing
                                 </span>
                               )}
+                              {rowErrors[key] && !reviewingRow && <span className="row-error" title={rowErrors[key]}>review failed: {rowErrors[key]}</span>}
                             </div>
                           </div>
                         </div>
@@ -3075,6 +3119,21 @@ export const PullsPanel = ({ host, apiKey, member = false }: { host: PullsHost; 
                         {timeAgo(pull.updatedAt)}
                       </td>
                       <td className="actions" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                        {reviewed && !reviewingRow ? (
+                          <button type="button" className="row-review" onClick={() => setOpened({ repoId: repo.id, number: pull.number })} title={`Read ${brief.alias}'s review of ${words.hash}${pull.number}`}>
+                            see review
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="row-review"
+                            disabled={reviewingRow || !!cannotReview}
+                            onClick={() => startReview(repo.id, pull.number, key)}
+                            title={cannotReview ?? (reviewingRow ? "The model is reviewing this one" : brief?.stale ? `Review the latest commit of ${words.hash}${pull.number}` : `Have ${overview.review.alias} review ${words.hash}${pull.number}`)}
+                          >
+                            {reviewingRow ? "reviewing…" : `review with ${overview.review.alias ?? "a model"}`}
+                          </button>
+                        )}
                         {ignoredKeys.has(key) ? (
                           <button type="button" className="row-action on" onClick={() => ignore(key, false)} title="Ignored; click to put it back in the list" aria-label={`Stop ignoring ${words.hash}${pull.number}`}>
                             <Icon name="show" />
@@ -3089,7 +3148,8 @@ export const PullsPanel = ({ host, apiKey, member = false }: { host: PullsHost; 
                         </ExternalLink>
                       </td>
                     </tr>
-                  ))}
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

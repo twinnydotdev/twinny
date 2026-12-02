@@ -10,7 +10,8 @@ import type { RemoteIdentity } from "../../protocol/types"
 import type { PluginSummary } from "../plugins/host"
 
 import { api, ApiError } from "./api"
-import { PluginIcon, PluginPage } from "./plugins"
+import { OpenInEditor } from "./editor"
+import { PageSkeleton, PluginIcon, PluginPage } from "./plugins"
 import { navigate, splitRoute, useRoute } from "./route"
 
 const VIEW_PREFIX = "plugin:"
@@ -63,6 +64,7 @@ export const MemberApp = ({ apiKey, who, onSignOut }: MemberAppProps) => {
           twinny<span>-server</span>
         </h1>
         <span className="spacer" />
+        <OpenInEditor apiKey={apiKey} />
         <span className="who" title="Signed in with this developer key">
           {who.key}
         </span>
@@ -76,6 +78,7 @@ export const MemberApp = ({ apiKey, who, onSignOut }: MemberAppProps) => {
           <div className="group">Plugins</div>
           {plugins?.map((plugin) => (
             <button key={plugin.id} className={current?.id === plugin.id ? "on" : ""} onClick={() => setOpened(plugin.id)} aria-current={current?.id === plugin.id ? "page" : undefined}>
+              {current?.id === plugin.id && <i className="mark" aria-hidden="true" />}
               <span className="nav-plugin">
                 <PluginIcon id={plugin.id} size={14} />
                 {plugin.name}
@@ -83,9 +86,9 @@ export const MemberApp = ({ apiKey, who, onSignOut }: MemberAppProps) => {
             </button>
           ))}
         </nav>
-        <div className="main">
+        <div className={`main ${plugins ? "ready" : ""}`}>
           {error && <div className="error-bar">{error}</div>}
-          {!plugins && !error && <div className="loading">Loading…</div>}
+          {!plugins && !error && <PageSkeleton />}
           {plugins && !current && (
             <div className="empty">
               Nothing is shared with {who.key} yet. An admin can share a plugin with you on the Plugins page; the rest of this page is for admins.

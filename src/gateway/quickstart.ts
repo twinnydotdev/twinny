@@ -282,6 +282,7 @@ export const defaultAdminName = (): string => {
 }
 
 const ROLE_LABEL: Record<Role, string> = { chat: "Chat model", fim: "Autocomplete model", embeddings: "Embedding model" }
+const ROLE_SHORT: Record<Role, string> = { chat: "chat", fim: "autocomplete", embeddings: "embeddings" }
 const ROLE_WHY: Record<Role, string> = {
   chat: "answers in the sidebar; an instruct model",
   fim: "fills in code as people type; a code model, base variants are best",
@@ -330,8 +331,22 @@ const chooseModels = async (tui: Tui, starter: StarterOptions, yes: boolean): Pr
     }
     return { pick: guess, server }
   }
+  // One question when there is a sensible model for every role; the three lists only for someone who wants them.
+  const roles = ["chat", "fim", "embeddings"] as Role[]
+  if (roles.every((role) => guess[role])) {
+    const suggested = await tui.select(
+      "Models",
+      [
+        { label: "Use the suggested ones", hint: roles.map((role) => `${ROLE_SHORT[role]} ${guess[role]}`).join(` ${tui.g.bullet} `), value: true },
+        { label: "Choose each one", hint: `from the ${server.models.length} this server has`, value: false }
+      ],
+      0,
+      "a model each for chat, autocomplete and search; all three can be changed on the admin page"
+    )
+    if (suggested) return { pick: guess, server }
+  }
   const pick: ModelPick = {}
-  for (const role of ["chat", "fim", "embeddings"] as Role[]) {
+  for (const role of roles) {
     const fitting = candidatesFor(server.models, role)
     const others = server.models.filter((m) => !fitting.includes(m))
     const choices: Array<Choice<string | undefined>> = [
@@ -413,7 +428,7 @@ export const runQuickstart = async (
   const c = tui.c
 
   try {
-    tui.title(`twinny-server ${SERVER_VERSION}`, reason ? "setup" : "quickstart")
+    await tui.intro(`twinny-server ${SERVER_VERSION}`, reason ? "setup" : "quickstart")
     if (reason) tui.step("info", reason)
     if (args.fresh) wipe(filesFor(args.configFile), true, io)
 

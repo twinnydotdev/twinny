@@ -150,6 +150,32 @@ suite("Gateway page links (in process)", function () {
     assert.ok(!joined.includes(developer.split("_")[2]), "the key is not logged")
   })
 
+  test("the page's own code opens in the editor through the join route: the same key, once, and no seat", async () => {
+    const before = keys.active().length
+    const link = await request(`${url}/twinny/v1/page-link`, "POST", developer, {})
+    assert.strictEqual(link.status, 201, message(link))
+    const code = (link.body as { code: string }).code
+    const joined = await request(`${url}/twinny/v1/join`, "POST", undefined, { code, machine: "laptop" })
+    assert.strictEqual(joined.status, 201, message(joined))
+    assert.deepStrictEqual(joined.body, { key: developer, name: "dev", admin: false })
+    assert.strictEqual(keys.active().length, before, "no key is made")
+    const again = await request(`${url}/twinny/v1/join`, "POST", undefined, { code })
+    assert.strictEqual(again.status, 410)
+    assert.match(message(again), /Open in VS Code/)
+    assert.strictEqual((await request(`${url}/twinny/v1/page-link/open`, "POST", undefined, { code })).status, 410, "nor does the page take it after")
+
+    const operator = await request(`${url}/twinny/v1/page-link`, "POST", admin, {})
+    const asAdmin = await request(`${url}/twinny/v1/join`, "POST", undefined, { code: (operator.body as { code: string }).code })
+    assert.deepStrictEqual(asAdmin.body, { key: admin, name: "operator", admin: true })
+
+    // An invite's code is still an invite's business: this gateway takes none.
+    const invite = await request(`${url}/twinny/v1/join`, "POST", undefined, { code: "twi_abc_def" })
+    assert.strictEqual(invite.status, 404)
+    const log = lines.join("\n")
+    assert.match(log, /event=page-link\.joined .*key=dev/)
+    assert.ok(!log.includes(code) && !log.includes(developer.split("_")[2]), "neither the code nor the key is logged")
+  })
+
   test("an admin's key gets a link too", async () => {
     const link = await new RemoteInferenceProvider({ baseUrl: url, token: admin }).pageLink()
     const opened = await request(`${url}/twinny/v1/page-link/open`, "POST", undefined, { code: link.code })

@@ -19,13 +19,14 @@ import type { UsageSummary } from "../usage"
 import { api, ApiError, openPageLink } from "./api"
 import { AuditPage } from "./audit"
 import { ConfigurationPanel } from "./configuration"
+import { OpenInEditor } from "./editor"
 import { fmt } from "./format"
 import { rememberHostNames } from "./host-names"
 import { MemberApp } from "./member"
 import { OTHER, OverviewPage, Series } from "./overview"
 import { CreatedKey, KeysResponse, PeoplePage } from "./people"
 import { PlanPage } from "./plan"
-import { PluginIcon, PluginPage, PluginsPage } from "./plugins"
+import { PageSkeleton, PluginIcon, PluginPage, PluginsPage } from "./plugins"
 import { RecordingsPanel } from "./recordings"
 import { navigate, splitRoute, useRoute } from "./route"
 import { UsagePage } from "./usage"
@@ -417,6 +418,7 @@ const App = () => {
 
   const navButton = (target: AdminView, label: React.ReactNode) => (
     <button key={target} className={view === target ? "on" : ""} onClick={() => setView(target)} aria-current={view === target ? "page" : undefined}>
+      {view === target && <i className="mark" aria-hidden="true" />}
       {label}
     </button>
   )
@@ -425,7 +427,7 @@ const App = () => {
 
   return (
     <div className="app">
-      <header className="top">
+      <header className={`top ${loading ? "busy" : ""}`}>
         <h1>
           twinny<span>-server</span>
         </h1>
@@ -447,8 +449,9 @@ const App = () => {
             ))}
           </span>
         )}
+        {key !== DEMO_KEY && <OpenInEditor apiKey={key} />}
         <button className="ghost" onClick={() => void load()} disabled={loading} title={refreshedAt ? `Refreshed ${new Date(refreshedAt).toLocaleTimeString()}; refreshes itself every minute` : undefined}>
-          {loading ? "…" : "refresh"}
+          refresh
         </button>
         <span className="who" title="Signed in with this admin key">
           {who.key}
@@ -484,9 +487,9 @@ const App = () => {
             )
           )}
         </nav>
-        <div className="main">
+        <div className={`main ${data ? "ready" : ""}`}>
           {error && <div className="error-bar">{error}</div>}
-          {!data && !error && <div className="loading">Loading…</div>}
+          {!data && !error && <PageSkeleton tiles={5} />}
 
           <div hidden={view !== "recordings"}>{view === "recordings" && <RecordingsPanel apiKey={key} features={features} />}</div>
           <div hidden={view !== "audit"}>{view === "audit" && <AuditPage apiKey={key} />}</div>

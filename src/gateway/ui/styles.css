@@ -259,7 +259,7 @@ tr.confirm-row .confirm-bar { margin-bottom: 0; }
 .sidenav { position: sticky; top: 20px; flex: 0 0 200px; display: flex; flex-direction: column; gap: 2px; }
 .sidenav button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; padding: 7px 12px; border: 0; border-radius: var(--r); background: none; color: var(--ink-2); font: inherit; font-weight: 400; cursor: pointer; }
 .sidenav button:hover { color: var(--ink); background: var(--panel-2); }
-.sidenav button.on { color: var(--ink); background: var(--panel-3); font-weight: 500; }
+.sidenav button.on { color: var(--ink); font-weight: 500; }
 .sidenav .badge { font-size: 11.5px; font-weight: 600; line-height: 1.6; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .sidenav .badge.bad { background: var(--bad); color: #fff; }
 .sidenav .group { margin: 20px 0 6px; padding: 0 12px; font-size: 12px; font-weight: 500; color: var(--ink-3); }
@@ -664,7 +664,7 @@ tr.pull-row:hover td.actions, tr.pull-row:focus-visible td.actions { background:
 .tabs button[role="tab"] { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px 12px; border: 0; border-radius: var(--r) var(--r) 0 0; background: none; color: var(--ink-2); font-size: 14px; font-weight: 500; white-space: nowrap; }
 .tabs button[role="tab"]:hover { color: var(--ink); background: var(--panel-2); }
 .tabs button[role="tab"].on { color: var(--ink); }
-.tabs button[role="tab"].on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.tabs .mark { position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); pointer-events: none; }
 .tabs button[role="tab"]:focus-visible { box-shadow: inset 0 0 0 2px var(--accent-line); }
 .tab-count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--panel-3); color: var(--ink-2); font-size: 12px; font-weight: 500; line-height: 1.65; text-align: center; font-variant-numeric: tabular-nums; }
 .tabs button.on .tab-count { color: var(--ink); }
@@ -827,8 +827,10 @@ a.md-image:hover { color: var(--ink); border-color: var(--line-3); text-decorati
 /* A little air behind the black: one soft light from where the wordmark is. */
 body { background: radial-gradient(1100px 460px at 8% -12%, rgba(35, 209, 139, 0.075), transparent 68%) no-repeat, var(--bg); }
 .panel, .pipeline { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 1px 2px rgba(0, 0, 0, 0.4); }
-.sidenav button { position: relative; }
-.sidenav button.on::before { content: ""; position: absolute; left: -1px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--accent); }
+.sidenav button { position: relative; isolation: isolate; }
+/* The mark on the current section is an element of its own, so it can slide to the next one (see Motion). See-through, because mid-slide it passes over the labels. */
+.sidenav .mark { position: absolute; inset: 0; z-index: -1; border-radius: var(--r); background: rgba(255, 255, 255, 0.1); pointer-events: none; }
+.sidenav .mark::before { content: ""; position: absolute; left: -1px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--accent); }
 
 .icon { flex: none; vertical-align: -2px; }
 
@@ -965,6 +967,10 @@ table.pulls td.actions .row-action { display: inline-grid; place-items: center; 
 tr.pull-row:hover .row-action, tr.pull-row:focus-within .row-action, table.pulls td.actions .row-action.on { opacity: 1; }
 table.pulls td.actions .row-action:hover, table.pulls td.actions .row-action:focus-visible { color: var(--ink); background: var(--panel-3); outline: none; }
 tr.pull-row.ignored td:not(.actions) { opacity: 0.45; }
+table.pulls td.actions .row-review { height: 28px; margin: 0 6px 0 0; padding: 0 11px; border: 0; border-radius: var(--r); background: var(--panel-3); color: var(--ink-2); font-size: 12.5px; font-weight: 500; vertical-align: middle; white-space: nowrap; transition: color 120ms, background 120ms; }
+table.pulls td.actions .row-review:hover:not(:disabled), table.pulls td.actions .row-review:focus-visible { color: var(--ink); background: var(--accent-soft); outline: none; }
+table.pulls td.actions .row-review:disabled { opacity: 0.55; cursor: default; }
+.row-error { color: var(--bad); font-size: 12px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 tr.pull-row.ignored.needs-me td:first-child { box-shadow: none; }
 
 
@@ -1009,7 +1015,7 @@ tr.pull-row.ignored.needs-me td:first-child { box-shadow: none; }
   .stat { padding: 14px 16px 12px; }
   .stat .value { font-size: 26px; }
 }
-@media (max-width: 960px) { .sidenav button.on::before { display: none; } }
+@media (max-width: 960px) { .sidenav .mark::before { display: none; } }
 /* On a phone a row is its glyph, title and link; the signals are one tap away. */
 @media (max-width: 640px) {
   table.pulls thead { display: none; }
@@ -1020,3 +1026,63 @@ tr.pull-row.ignored.needs-me td:first-child { box-shadow: none; }
 }
 /* The first thing in a panel is its views when it has no heading. */
 .panel > .section-heading + .views { margin-top: 0; }
+
+.top .open-editor { display: inline-flex; align-items: center; gap: 7px; }
+.top .open-editor.failed { color: var(--bad); }
+
+/* ---------------------------------------------------------------------- */
+/* Motion                                                                  */
+/* ---------------------------------------------------------------------- */
+
+/*
+ * Moving between places is one view transition (ui/route.ts starts it and
+ * puts .moves on the root where the browser has them). The top bar and
+ * the sidebar are the same before and after, so they do not move; the
+ * page fades out and the next fades in, nothing travels; the mark on the current
+ * section and the underline on the current tab slide to their new place.
+ * Short enough that a second click never waits for the first.
+ */
+/* Room for the scrollbar whether or not a page needs one, so going from a short page to a long one does not shift everything sideways. */
+html { scrollbar-gutter: stable; }
+.main { view-transition-name: page; }
+.sidenav .mark { view-transition-name: nav-mark; }
+.tabs .mark { view-transition-name: tab-mark; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: 190ms; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* Pages differ in height: each picture keeps its own, top-aligned, so nothing is stretched on the way. */
+::view-transition-old(page), ::view-transition-new(page) { height: auto; mix-blend-mode: normal; }
+/* The old page is nearly gone before the new one shows, so two pages of text are never read at once. */
+::view-transition-old(page) { animation: page-out 80ms ease-in both; }
+::view-transition-new(page) { animation: page-in 140ms ease-out 40ms both; }
+/* Changing tab inside a page is not a change of page: what is under the tabs changes at once and only the underline moves. */
+:root[data-move="section"]::view-transition-old(page) { display: none; }
+:root[data-move="section"]::view-transition-new(page) { animation: none; }
+:root[data-move="section"]::view-transition-group(page) { animation: none; }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; } }
+
+/* Without view transitions a page still arrives softly, once, when it is shown. */
+:root:not(.moves) .main > div:not([hidden]) { animation: page-in 140ms ease-out; }
+
+/* The first page arrives once its data has, in place of its skeleton. */
+.main.ready { animation: page-in 180ms ease-out; }
+
+/* A refresh that takes a moment shows as a line of light along the top bar; a quick one shows nothing. */
+.top { position: relative; }
+.top.busy::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%; background-repeat: no-repeat; opacity: 0; animation: top-busy 1.1s ease-in-out 250ms infinite; }
+@keyframes top-busy { from { background-position: -40% 0; opacity: 1; } to { background-position: 140% 0; opacity: 1; } }
+
+/* Things answer a press. */
+button, a.button { transition: border-color 120ms, background 120ms, color 120ms, transform 90ms, box-shadow 120ms; }
+button:active:not(:disabled), a.button:active { transform: scale(0.975); }
+table button:active:not(:disabled), .sidenav button:active, .tabs button:active { transform: none; }
+:focus-visible { transition: box-shadow 120ms, outline-color 120ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  :root:not(.moves) .main > div:not([hidden]) { animation: none; }
+  button, a.button { transition: none; }
+  button:active:not(:disabled), a.button:active { transform: none; }
+  .main.ready, .top.busy::after { animation: none; }
+}

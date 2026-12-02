@@ -2,6 +2,26 @@
 
 What changed in each release of the twinny extension and `twinny-server`. The gateway is built from the same tree and carries the extension's version number. Newest first. A shorter, feature-by-feature version with links to the documentation is at [What's new](https://docs.twinny.dev/reference/whats-new/).
 
+## 4.3.28 · 2026-12-02
+
+`twinny-server` release: the admin page moves between screens without a jump, opens your editor signed in, and shows autocomplete recordings the way the editor showed them. The extension connects straight away from a link to the team it is already on.
+
+- **Screens on the admin page fade from one to the next.** The top bar and sidebar stay still, the highlight in the sidebar slides to the section you chose, and the underline on a plugin's tabs slides while the page under it changes at once. A page opens at its top, Back returns you to where you had scrolled, and the page no longer shifts sideways when a scrollbar appears. With "reduce motion" set in the system, none of it moves.
+- **Loading shows the shape of the page.** The first load draws a skeleton instead of "Loading…", a slow refresh runs a thin line along the top bar, and a forge plugin's list shows what it last had while it fetches the new one.
+- **Open in VS Code.** A button in the top bar connects the Twinny extension to the gateway as whoever is signed in on the page. It uses a one-time code that lasts a minute and brings back the key you already have, so no seat is taken and the key is never shown or put in an address. On Cursor or VSCodium, open the Providers tab and connect by hand.
+- **A link to the team you are already on connects without asking.** When the link brings back the key the editor already holds for that gateway, the team's models go into use and the chat opens. A gateway the editor has not connected to before still shows what will change and waits for you to confirm.
+- **Autocomplete recordings read as the editor showed them.** A code fence the model wrapped its answer in is left out, and so is the part of a word you had already typed when the model repeats it. **raw** shows the reply exactly as the model sent it; what is stored and exported is unchanged.
+
+## 4.3.27 · 2026-12-02
+
+`twinny-server` release: a friendlier start in the terminal, a shorter model choice during setup, and reviews started from the list of pull requests. The extension is unchanged apart from one file moving.
+
+- **Setup opens with the twinny wordmark.** It arrives written in an alien script and is decoded a letter at a time, with a greeting decoded under it; under two seconds. A plain `twinny-server` start decodes the same small mark above the banner in half a second, while the gateway is already serving. Pipes, logs, CI, `NO_COLOR` and terminals without 24-bit colour print what they always did.
+- **Setup asks one question about models when it can.** When there is a sensible model for chat, autocomplete and embeddings it offers the three together: use them, or choose each one.
+- **Long lists in the terminal show five rows at a time.** They follow the pointer, say how many more there are, and narrow as you type part of a name. Backspace widens the list again and Esc clears what you typed.
+- **Review a pull request from its row.** Each row in a forge plugin's list has a **review with _model_** button: the review runs in the background, the row says so, and several can be started without opening each one. Once the latest commit has a review the button reads **see review**.
+- The ChatGPT sign-in code moved next to the other provider code (`src/extension/providers/chatgpt-plan.ts`). Nothing about signing in changes.
+
 ## 4.3.26 · 2026-11-30
 
 Fixes to autocomplete. `twinny-server` gets the StarCoder2, DeepSeek and Mistral fixes too.

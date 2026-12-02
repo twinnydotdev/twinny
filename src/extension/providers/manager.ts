@@ -18,11 +18,11 @@ import {
   ProviderType,
   validateProvider
 } from "../../common/provider-validation"
-import type { TeamOpen } from "../../common/team"
+import type { TeamApplyRequest, TeamApplyResult, TeamOpen } from "../../common/team"
 import { TwinnyProvider } from "../../common/types"
-import { ChatGPTPlanSession } from "../chatgpt-plan/session"
 import { ExtensionBridge } from "../messaging/bridge"
 
+import { ChatGPTPlanSession } from "./chatgpt-plan"
 import { RemoteCredentials } from "./credentials"
 import { applyDiscoveredServer, discoverLocalServers } from "./discovery"
 import { resolveProviderEndpoint } from "./endpoint"
@@ -232,19 +232,7 @@ export class ProviderManager {
         await whenProviderSetupDone()
         return this._team.preview(input)
       },
-      [PROVIDER_EVENT_NAME.applyTeam]: async (input) => {
-        const result = await this._team.apply(input)
-        await this.enforcePolicy()
-        this.broadcastAllActive()
-        await this.broadcastProviders()
-        await this.broadcastPolicy()
-        await this._hooks.teamChanged?.()
-        const features = result.connected.map((type) => TEAM_FEATURE_LABEL[type]).join(", ")
-        void window.showInformationMessage(
-          `Connected to your team: ${features}.${result.connected.includes("embedding") ? " If your embedding model changed, rebuild the workspace index from the Embeddings tab." : ""}`
-        )
-        return result
-      },
+      [PROVIDER_EVENT_NAME.applyTeam]: (input) => this.applyTeam(input),
       [PROVIDER_EVENT_NAME.cancelTeam]: () => this._team.cancel(),
       [PROVIDER_EVENT_NAME.getTeamPolicy]: async () => {
         await this.refreshPolicy()
@@ -365,6 +353,21 @@ export class ProviderManager {
     )
   }
 
+  /** Makes the previewed team's models the active ones, and tells everything that shows them. */
+  private async applyTeam(input: TeamApplyRequest): Promise<TeamApplyResult> {
+    const result = await this._team.apply(input)
+    await this.enforcePolicy()
+    this.broadcastAllActive()
+    await this.broadcastProviders()
+    await this.broadcastPolicy()
+    await this._hooks.teamChanged?.()
+    const features = result.connected.map((type) => TEAM_FEATURE_LABEL[type]).join(", ")
+    void window.showInformationMessage(
+      `Connected to your team: ${features}.${result.connected.includes("embedding") ? " If your embedding model changed, rebuild the workspace index from the Embeddings tab." : ""}`
+    )
+    return result
+  }
+
   /**
    * An invite or team link was opened (vscode://rjmacarthy.twinny/join).
    * With a code the invite is opened here, so the key never passes through
@@ -385,7 +388,17 @@ export class ProviderManager {
           url: input.url,
           code: input.code
         })
-        open = { url: opened.preview.url, invite: opened }
+        open = { url: opened.preview.url, invite: { name: opened.name, preview: opened.preview } }
+        // Already on this team with this key: its models go back in use now,
+        // and the chat is where to be. Anything else waits to be confirmed.
+        if (opened.known && opened.preview.roles.some((role) => !!role.alias)) {
+          // If that fails the preview is still there to confirm by hand, with the reason on the button's own error.
+          const applied = await this.applyTeam({ previewId: opened.preview.id, replaceExisting: true }).catch(() => undefined)
+          if (applied) {
+            this._bridge.emit(PROVIDER_EVENT_NAME.focusProviderTab, applied.connected.includes("chat") ? WEBUI_TABS.chat : WEBUI_TABS.providers)
+            return { url: opened.preview.url, applied: { name: opened.name, connected: applied.connected } }
+          }
+        }
       } catch (error) {
         open = {
           url: input.url,

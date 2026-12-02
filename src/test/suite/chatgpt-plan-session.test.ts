@@ -6,7 +6,7 @@ import { ExtensionContext, Uri } from "vscode"
 import {
   ChatGPTPlanSession,
   ChatGPTPlanSessionDependencies,
-  ChatGPTPlanSessionError} from "../../extension/chatgpt-plan/session"
+  ChatGPTPlanSessionError} from "../../extension/providers/chatgpt-plan"
 
 const CREDENTIALS_KEY = "twinny.chatgpt-plan.credentials"
 const PROFILE_KEY = "twinny.chatgpt-plan.profile"

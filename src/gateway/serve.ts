@@ -203,8 +203,8 @@ export const defaultServeIo = (): ServeIo => {
   return {
     out: banner ? (line) => banner.out(line) : (line) => process.stdout.write(`${line}\n`),
     err: (line) => {
-      banner?.flush()
-      process.stderr.write(`${line}\n`)
+      if (banner) banner.after(() => process.stderr.write(`${line}\n`))
+      else process.stderr.write(`${line}\n`)
     },
     env: process.env,
     signals: process,

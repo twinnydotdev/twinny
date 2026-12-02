@@ -394,7 +394,7 @@ export class TeamConnection {
    * preview runs with it, so the developer lands on the same screen as
    * someone who pasted a key. The key is held until apply, like a sign-in.
    */
-  public async redeemInvite(input: { url: string; code: string }): Promise<{ name: string; preview: TeamPreview }> {
+  public async redeemInvite(input: { url: string; code: string }): Promise<{ name: string; preview: TeamPreview; known: boolean }> {
     if (!input || typeof input.url !== "string" || typeof input.code !== "string" || !input.code.trim()) {
       throw new Error("The invite link is incomplete. Ask your admin for a new one.")
     }
@@ -404,8 +404,12 @@ export class TeamConnection {
       { code: input.code.trim(), ...(signInSuggestion().machine ? { machine: signInSuggestion().machine } : {}) },
       { signal: AbortSignal.timeout(10_000) }
     )
+    // The link brought back the key this editor already uses for this
+    // gateway (Open in VS Code on the gateway's page): nothing new is being
+    // trusted, so there is nothing to confirm. Any other gateway or key is.
+    const held = await this.storedKey(url)
     const preview = await this.preview({ url, token: opened.key })
-    return { name: opened.name, preview }
+    return { name: opened.name, preview, known: held !== "" && held === opened.key }
   }
 
   /**

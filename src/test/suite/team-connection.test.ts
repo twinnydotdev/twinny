@@ -364,6 +364,12 @@ suite("Connect to team", function () {
     assert.deepStrictEqual(result.connected, ["chat", "fim", "embedding"])
     assert.strictEqual(tokens.size, 3)
     assert.ok([...tokens.values()].every((stored) => stored === token))
+    assert.strictEqual(opened.known, false, "a first connection is confirmed by the person")
+
+    // The same key coming back for the gateway already connected (Open in VS Code on its page) has nothing left to confirm.
+    const back = await service.redeemInvite({ url, code: invite.code })
+    assert.strictEqual(back.known, true)
+    assert.deepStrictEqual((await service.apply({ previewId: back.preview.id, replaceExisting: true })).connected, ["chat", "fim", "embedding"])
 
     await assert.rejects(service.redeemInvite({ url, code: "twi_" + "9".repeat(8) + "_" + "9".repeat(64) }), /already been used/)
     await assert.rejects(service.redeemInvite({ url, code: "" }), /incomplete/)

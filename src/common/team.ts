@@ -70,6 +70,8 @@ export type TeamSignInStatus =
 export interface TeamOpen {
   url: string
   invite?: { name: string; preview: TeamPreview }
+  /** The link was for the team this editor is already on, as the same person: its models are in use again, with nothing to confirm. */
+  applied?: { name: string; connected: ProviderType[] }
   error?: string
 }
 
