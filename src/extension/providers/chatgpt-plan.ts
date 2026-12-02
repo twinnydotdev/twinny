@@ -1,3 +1,15 @@
+/**
+ * The ChatGPT sign-in behind the "ChatGPT Plan" provider: OAuth with PKCE
+ * against auth.openai.com through a loopback callback, the ID token
+ * checked against OpenAI's keys, and the tokens kept in VS Code's secret
+ * storage and refreshed as they near expiry. The account and the client
+ * registered for it stay in global state, so signing out forgets the
+ * tokens and a later sign-in reuses the same registration.
+ *
+ * The inference adapter (`inference/adapters/chatgpt-plan.ts`) only asks
+ * for an access token; the provider manager owns sign-in, sign-out and
+ * the status the providers tab shows.
+ */
 import * as crypto from "crypto"
 import * as http from "http"
 import { AddressInfo } from "net"

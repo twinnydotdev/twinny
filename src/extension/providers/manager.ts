@@ -20,9 +20,9 @@ import {
 } from "../../common/provider-validation"
 import type { TeamOpen } from "../../common/team"
 import { TwinnyProvider } from "../../common/types"
-import { ChatGPTPlanSession } from "../chatgpt-plan/session"
 import { ExtensionBridge } from "../messaging/bridge"
 
+import { ChatGPTPlanSession } from "./chatgpt-plan"
 import { RemoteCredentials } from "./credentials"
 import { applyDiscoveredServer, discoverLocalServers } from "./discovery"
 import { resolveProviderEndpoint } from "./endpoint"

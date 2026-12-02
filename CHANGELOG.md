@@ -2,6 +2,16 @@
 
 What changed in each release of the twinny extension and `twinny-server`. The gateway is built from the same tree and carries the extension's version number. Newest first. A shorter, feature-by-feature version with links to the documentation is at [What's new](https://docs.twinny.dev/reference/whats-new/).
 
+## 4.3.27 · 2026-12-02
+
+`twinny-server` release: a friendlier start in the terminal, a shorter model choice during setup, and reviews started from the list of pull requests. The extension is unchanged apart from one file moving.
+
+- **Setup opens with the twinny wordmark.** It arrives written in an alien script and is decoded a letter at a time, with a greeting decoded under it; under two seconds. A plain `twinny-server` start decodes the same small mark above the banner in half a second, while the gateway is already serving. Pipes, logs, CI, `NO_COLOR` and terminals without 24-bit colour print what they always did.
+- **Setup asks one question about models when it can.** When there is a sensible model for chat, autocomplete and embeddings it offers the three together: use them, or choose each one.
+- **Long lists in the terminal show five rows at a time.** They follow the pointer, say how many more there are, and narrow as you type part of a name. Backspace widens the list again and Esc clears what you typed.
+- **Review a pull request from its row.** Each row in a forge plugin's list has a **review with _model_** button: the review runs in the background, the row says so, and several can be started without opening each one. Once the latest commit has a review the button reads **see review**.
+- The ChatGPT sign-in code moved next to the other provider code (`src/extension/providers/chatgpt-plan.ts`). Nothing about signing in changes.
+
 ## 4.3.26 · 2026-11-30
 
 Fixes to autocomplete. `twinny-server` gets the StarCoder2, DeepSeek and Mistral fixes too.

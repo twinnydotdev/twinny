@@ -965,6 +965,10 @@ table.pulls td.actions .row-action { display: inline-grid; place-items: center; 
 tr.pull-row:hover .row-action, tr.pull-row:focus-within .row-action, table.pulls td.actions .row-action.on { opacity: 1; }
 table.pulls td.actions .row-action:hover, table.pulls td.actions .row-action:focus-visible { color: var(--ink); background: var(--panel-3); outline: none; }
 tr.pull-row.ignored td:not(.actions) { opacity: 0.45; }
+table.pulls td.actions .row-review { height: 28px; margin: 0 6px 0 0; padding: 0 11px; border: 0; border-radius: var(--r); background: var(--panel-3); color: var(--ink-2); font-size: 12.5px; font-weight: 500; vertical-align: middle; white-space: nowrap; transition: color 120ms, background 120ms; }
+table.pulls td.actions .row-review:hover:not(:disabled), table.pulls td.actions .row-review:focus-visible { color: var(--ink); background: var(--accent-soft); outline: none; }
+table.pulls td.actions .row-review:disabled { opacity: 0.55; cursor: default; }
+.row-error { color: var(--bad); font-size: 12px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 tr.pull-row.ignored.needs-me td:first-child { box-shadow: none; }
 
 
