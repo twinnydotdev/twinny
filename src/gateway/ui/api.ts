@@ -33,6 +33,12 @@ export const api = async <T,>(path: string, key: string, init: { method?: string
 }
 
 
+/** The address developers reach this gateway at: this page's origin, minus /admin. */
+export const gatewayAddress = (): string => {
+  const { origin, pathname } = window.location
+  return `${origin}${pathname.replace(/\/admin(\/.*)?$/, "")}`.replace(/\/+$/, "")
+}
+
 /** Trades a page link's code for the key that asked for it. The code is the credential, once. */
 export const openPageLink = async (code: string): Promise<{ key: string; name: string }> => {
   const response = await fetch("/twinny/v1/page-link/open", {

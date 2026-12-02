@@ -479,16 +479,42 @@ const lineAt = (text: string, offset: number): number => {
 }
 
 /**
+ * A chat model asked to fill a hole often answers in a markdown code
+ * block. The editor drops the fence lines before it shows the completion,
+ * so the listing does too: the opening fence when the reply starts with
+ * one, and a closing fence with whatever followed it.
+ */
+export const unfenced = (completion: string): string => {
+  const opened = completion.match(/^\s*```[\w+#.-]*[ \t]*(\r?\n|$)/)
+  const body = opened ? completion.slice(opened[0].length) : completion
+  const closed = body.match(/(^|\r?\n)[ \t]*```[ \t]*(\r?\n|$)/)
+  return closed ? body.slice(0, closed.index) : body
+}
+
+/**
+ * A chat model asked to finish a word answers with the whole word: after
+ * `'develop` it says `development'`. The editor asks it to, and drops the
+ * part already typed before showing the rest; so does the listing, or the
+ * word would read twice. Only for requests made as a chat, and only when
+ * the answer does begin with the unfinished word.
+ */
+export const withoutTypedWord = (prefix: string, completion: string): string => {
+  const typed = prefix.match(/[\w$]+$/)?.[0] ?? ""
+  return typed && completion.startsWith(typed) ? completion.slice(typed.length) : completion
+}
+
+/**
  * An autocomplete as the file looked with the completion accepted: one
  * listing, the inserted characters marked like an added hunk, a window of
  * lines around it, and the whole file or the templated prompt a click away.
  */
-const FimView = ({ record }: { record: RecordingRecord }) => {
+const FimView = ({ record, raw }: { record: RecordingRecord; raw: boolean }) => {
   const request = (record.request ?? {}) as Record<string, unknown>
   const response = (record.response ?? {}) as Record<string, unknown>
   const prefix = typeof request.prefix === "string" ? request.prefix : String(request.prompt ?? "")
   const suffix = typeof request.suffix === "string" ? request.suffix : ""
-  const completion = String(response.text ?? "")
+  const answered = String(response.text ?? "")
+  const completion = raw ? answered : Array.isArray(request.messages) ? withoutTypedWord(prefix, unfenced(answered)) : unfenced(answered)
   const templated = typeof request.prefix === "string" && typeof request.prompt === "string" ? request.prompt : undefined
   const [whole, setWhole] = useState(false)
   const full = `${prefix}${completion}${suffix}`
@@ -603,7 +629,7 @@ const RecordPanel = ({ record, index, total, onStep, onClose }: RecordPanelProps
           <button type="button" className="ghost mini" disabled={index >= total - 1} onClick={() => onStep(1)} title="Older (↓ / j)">
             ↓ older
           </button>
-          {record.route === "chat" && (
+          {record.route !== "embeddings" && (
             <span className="chips" role="group" aria-label="View as">
               <button type="button" className={raw ? "ghost" : "on"} onClick={() => setRaw(false)}>
                 rendered
@@ -648,7 +674,7 @@ const RecordPanel = ({ record, index, total, onStep, onClose }: RecordPanelProps
           <span className="muted">{record.id}</span>
         </span>
       </div>
-      {record.route === "chat" ? <ChatView record={record} raw={raw} /> : record.route === "fim" ? <FimView record={record} /> : <EmbeddingsView record={record} />}
+      {record.route === "chat" ? <ChatView record={record} raw={raw} /> : record.route === "fim" ? <FimView record={record} raw={raw} /> : <EmbeddingsView record={record} />}
     </section>
   )
 }

@@ -7,7 +7,7 @@ import React, { FormEvent, useCallback, useEffect, useMemo, useState } from "rea
 import { inviteLink } from "../../protocol/types"
 import type { UsageSummary } from "../usage"
 
-import { api } from "./api"
+import { api, gatewayAddress } from "./api"
 import { compact, fmt, plural, timeAgo, timeUntil, when } from "./format"
 
 export interface KeyRow {
@@ -62,12 +62,6 @@ interface PendingInvite {
 interface MadeInvite {
   code: string
   invite: PendingInvite
-}
-
-/** The address developers reach this gateway at: this page's origin, minus /admin. */
-const gatewayAddress = (): string => {
-  const { origin, pathname } = window.location
-  return `${origin}${pathname.replace(/\/admin(\/.*)?$/, "")}`.replace(/\/+$/, "")
 }
 
 const ADDRESS_KEY = "twinny-server.invite-address"

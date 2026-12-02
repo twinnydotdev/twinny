@@ -2630,6 +2630,9 @@ const IssuesPanel = ({ host, overview, base, apiKey, review, onChanged }: { host
 /*  The page                                                                  */
 /* -------------------------------------------------------------------------- */
 
+/** The last overview each host's page showed, by its API and the key that read it; gone with the tab. */
+const SEEN = new Map<string, Overview>()
+
 /**
  * A pull-request plugin's page. `member` is a developer the plugin is
  * shared with: the same pulls, reviews and issues, without the panels that
@@ -2638,7 +2641,8 @@ const IssuesPanel = ({ host, overview, base, apiKey, review, onChanged }: { host
 export const PullsPanel = ({ host, apiKey, member = false }: { host: PullsHost; apiKey: string; member?: boolean }) => {
   const words = WORDS[host]
   const base = `/twinny/v1/admin/plugins/${host}/api`
-  const [overview, setOverview] = useState<Overview | null>(null)
+  // Coming back to a host shows what it showed last straight away; the fresh list replaces it when it arrives.
+  const [overview, setOverview] = useState<Overview | null>(() => SEEN.get(`${base}\n${apiKey}`) ?? null)
   const [error, setError] = useState<string | undefined>()
   const [filters, setFilters] = useStoredState<PullFilters>(`twinny-server.pulls.${host}`, DEFAULT_PULL_FILTERS, isPullFilters)
   const [search, setSearch] = useState("")
@@ -2658,7 +2662,9 @@ export const PullsPanel = ({ host, apiKey, member = false }: { host: PullsHost; 
 
   const load = useCallback(async () => {
     try {
-      setOverview(await api<Overview>(`${base}/`, apiKey))
+      const fresh = await api<Overview>(`${base}/`, apiKey)
+      SEEN.set(`${base}\n${apiKey}`, fresh)
+      setOverview(fresh)
       setError(undefined)
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) setError(e.message)
@@ -2894,17 +2900,20 @@ export const PullsPanel = ({ host, apiKey, member = false }: { host: PullsHost; 
 
       <div className="tabs" role="tablist" aria-label={`${HOST_NAMES[host]} sections`}>
         <button type="button" role="tab" aria-selected={shown === "pulls"} className={shown === "pulls" ? "on" : ""} onClick={() => setTab("pulls")}>
+          {shown === "pulls" && <i className="mark" aria-hidden="true" />}
           {words.nouns[0].toUpperCase() + words.nouns.slice(1)}
           <span className="tab-count">{fmt(totals.all)}</span>
         </button>
         {hasIssues && (
           <button type="button" role="tab" aria-selected={shown === "issues"} className={shown === "issues" ? "on" : ""} onClick={() => setTab("issues")}>
+            {shown === "issues" && <i className="mark" aria-hidden="true" />}
             Issues
             <span className="tab-count">{fmt(issueCount)}</span>
           </button>
         )}
         {!member && (
           <button type="button" role="tab" aria-selected={shown === "setup"} className={shown === "setup" ? "on" : ""} onClick={() => setTab("setup")} title={troubled ? `${countOf(troubled, words)} cannot sync` : undefined}>
+          {shown === "setup" && <i className="mark" aria-hidden="true" />}
             Setup
             {troubled > 0 ? <span className="tab-count bad">{fmt(troubled)}</span> : <span className="tab-count">{fmt(overview.repos.length)}</span>}
           </button>
