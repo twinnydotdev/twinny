@@ -68,6 +68,7 @@
   "port": "Порт",
   "port-placeholder": "Введите номер порта, например '11434'",
   "preset-demonroute": "Чат-модели с открытыми весами по одному ключу. Нужен API ключ с demonroute.com.",
+  "preset-iteracompute": "Единый API-шлюз для Claude, GPT, Gemini, DeepSeek и других моделей. Нужен API-ключ с iteracompute.com.",
   "protocol": "Протокол",
   "provider": "Провайдер",
   "provider-name": "Имя провайдера",

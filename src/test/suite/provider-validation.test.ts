@@ -344,6 +344,39 @@ suite("Provider validation", () => {
     })
   })
 
+  suite("IteraCompute preset defaults", () => {
+    test("exposes OpenAI-compatible chat endpoint defaults", () => {
+      assert.strictEqual(usesEndpoint(API_PROVIDERS.IteraCompute, "chat"), true)
+      assert.deepStrictEqual(
+        getEndpointDefaults(API_PROVIDERS.IteraCompute, "chat"),
+        {
+          apiHostname: "api.iteracompute.com",
+          apiProtocol: "https",
+          apiPath: "/v1"
+        }
+      )
+      assert.strictEqual(
+        getEndpointDefaults(API_PROVIDERS.IteraCompute, "fim"),
+        undefined
+      )
+      assert.strictEqual(
+        getEndpointDefaults(API_PROVIDERS.IteraCompute, "embedding"),
+        undefined
+      )
+      assert.strictEqual(
+        describeProviderEndpoint({
+          ...ollamaChat,
+          provider: API_PROVIDERS.IteraCompute,
+          apiHostname: "api.iteracompute.com",
+          apiPort: undefined,
+          apiProtocol: "https",
+          apiPath: "/v1"
+        }),
+        "https://api.iteracompute.com/v1/chat/completions"
+      )
+    })
+  })
+
   suite("isProviderLike", () => {
     test("accepts the exported shape and rejects junk", () => {
       assert.ok(isProviderLike(ollamaChat))
