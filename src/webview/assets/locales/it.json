@@ -68,6 +68,7 @@
   "port": "Porta",
   "port-placeholder": "Inserisci un numero di porta es. '11434'",
   "preset-demonroute": "Modelli di chat a pesi aperti con un'unica chiave. Richiede una chiave API di demonroute.com.",
+  "preset-iteracompute": "Gateway API unificato per Claude, GPT, Gemini, DeepSeek e altri. Richiede una chiave API da iteracompute.com.",
   "protocol": "Protocollo",
   "provider": "Provider",
   "provider-name": "Nome provider",

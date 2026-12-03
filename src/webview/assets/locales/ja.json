@@ -68,6 +68,7 @@
   "port": "ポート",
   "port-placeholder": "ポート番号を入力してください。例: '11434'",
   "preset-demonroute": "オープンウェイトのチャットモデルを1つのキーで利用できます。demonroute.com のAPIキーが必要です。",
+  "preset-iteracompute": "Claude、GPT、Gemini、DeepSeek などに対応する統合 API ゲートウェイ。iteracompute.com の API キーが必要です。",
   "protocol": "プロトコル",
   "provider": "インターフェースプロバイダー",
   "provider-name": "インターフェースプロバイダー名",

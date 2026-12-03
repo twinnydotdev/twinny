@@ -68,6 +68,7 @@
   "port": "Poort",
   "port-placeholder": "Voer een poortnummer in bijv. '11434'",
   "preset-demonroute": "Chatmodellen met open gewichten via één sleutel. Vereist een API sleutel van demonroute.com.",
+  "preset-iteracompute": "Geünificeerde API-gateway voor Claude, GPT, Gemini, DeepSeek en meer. Vereist een API-sleutel van iteracompute.com.",
   "protocol": "Protocol",
   "provider": "Provider",
   "provider-name": "Provider naam",
