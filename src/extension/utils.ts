@@ -24,6 +24,10 @@ import {
 import { supportedLanguages } from "../common/languages"
 import { LanguageType, PrefixSuffix, Theme } from "../common/types"
 
+import {
+  normalizeWorkspacePath,
+  workspacePathCandidates
+} from "./chat/context-files"
 import { isIndexablePath } from "./embeddings/indexable"
 import { ExtensionBridge } from "./messaging/bridge"
 
@@ -220,6 +224,54 @@ export const getCurrentWorkspacePath = (): string | undefined => {
     window.showInformationMessage("No workspace is open.")
     return undefined
   }
+}
+
+const EDITABLE_SCHEMES = new Set(["file", "untitled"])
+
+/**
+ * Current text of a workspace file: the editor buffer when it is open (so
+ * unsaved edits count), otherwise the file on disk. The path is resolved
+ * against every workspace folder (multi-root paths carry the folder name);
+ * a path that only makes sense as an absolute one (a file outside the
+ * workspace) is tried as-is after that. Rejects with the reason the file
+ * could not be read.
+ */
+export const readWorkspaceFile = async (filePath: string): Promise<string> => {
+  const candidates = workspacePathCandidates(
+    filePath,
+    (workspace.workspaceFolders ?? []).map((folder) => ({
+      name: folder.name,
+      fsPath: folder.uri.fsPath
+    }))
+  ).map((candidate) => path.normalize(candidate))
+  if (!candidates.length) {
+    throw new Error(
+      normalizeWorkspacePath(filePath)
+        ? "No workspace folder is open to find it in"
+        : "No file path given"
+    )
+  }
+
+  for (const fullPath of candidates) {
+    // The file, or one not saved yet. A diff view holds another version of
+    // it under the same path with a scheme of its own (git:).
+    const open = workspace.textDocuments.find(
+      (document) =>
+        EDITABLE_SCHEMES.has(document.uri.scheme) &&
+        document.uri.fsPath === fullPath
+    )
+    if (open) return open.getText()
+  }
+
+  let lastError: unknown
+  for (const fullPath of candidates) {
+    try {
+      return await fs.promises.readFile(fullPath, "utf-8")
+    } catch (error) {
+      lastError = error
+    }
+  }
+  throw lastError
 }
 
 export const getTerminal = async (): Promise<Terminal | undefined> => {

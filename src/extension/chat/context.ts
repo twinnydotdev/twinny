@@ -1,4 +1,3 @@
-import * as fs from "fs/promises"
 import * as os from "os"
 import * as path from "path"
 import { ExtensionContext, window, workspace } from "vscode"
@@ -31,13 +30,12 @@ import { ExtensionBridge } from "../messaging/bridge"
 import { TemplateProvider } from "../templates/provider"
 import { NO_TERMINAL_OUTPUT, terminalHistory } from "../terminal"
 import { formatTerminalRun } from "../terminal/output"
-import { updateLoadingMessage } from "../utils"
+import { readWorkspaceFile, updateLoadingMessage } from "../utils"
 
 import {
   ContextEntry,
   formatContextEntries,
-  normalizeWorkspacePath,
-  workspacePathCandidates
+  normalizeWorkspacePath
 } from "./context-files"
 import { getGitContext } from "./git-context"
 import { getProblemsContext } from "./problems"
@@ -371,41 +369,15 @@ export class ChatContextBuilder {
     }
   }
 
-  /**
-   * Current text of a workspace file: the editor buffer when it is open (so
-   * unsaved edits count), otherwise the file on disk. The path is resolved
-   * against every workspace folder (multi-root paths carry the folder name);
-   * a path that only makes sense as an absolute one (a file outside the
-   * workspace) is tried as-is after that.
-   */
+  /** A workspace file's current text (see `readWorkspaceFile`), or undefined with the reason in the log. */
   private async readWorkspaceFile(
     filePath: string
   ): Promise<string | undefined> {
-    const candidates = workspacePathCandidates(
-      filePath,
-      (workspace.workspaceFolders ?? []).map((folder) => ({
-        name: folder.name,
-        fsPath: folder.uri.fsPath
-      }))
-    ).map((candidate) => path.normalize(candidate))
-    if (!candidates.length) return undefined
-
-    for (const fullPath of candidates) {
-      const open = workspace.textDocuments.find(
-        (document) => document.uri.fsPath === fullPath
-      )
-      if (open) return open.getText()
+    try {
+      return await readWorkspaceFile(filePath)
+    } catch (error) {
+      logger.error(`Could not read context file ${filePath}: ${error}`)
+      return undefined
     }
-
-    let lastError: unknown
-    for (const fullPath of candidates) {
-      try {
-        return await fs.readFile(fullPath, "utf-8")
-      } catch (error) {
-        lastError = error
-      }
-    }
-    logger.error(`Could not read context file ${filePath}: ${lastError}`)
-    return undefined
   }
 }
