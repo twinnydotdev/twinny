@@ -2,9 +2,10 @@ import * as assert from "assert"
 import * as fs from "fs"
 import * as os from "os"
 import * as path from "path"
+import * as vscode from "vscode"
 
 import { defaultTemplates } from "../../extension/templates/defaults"
-import { TemplateProvider } from "../../extension/templates/provider"
+import { expandHome, TemplateProvider } from "../../extension/templates/provider"
 
 const builtIn = (name: string) =>
   defaultTemplates.find((template) => template.name === name)?.template as string
@@ -150,6 +151,131 @@ suite("Templates", () => {
         await new TemplateProvider(undefined).readSystemMessageTemplate("explain"),
         builtIn("system")
       )
+    })
+  })
+
+  suite("file helper", () => {
+    let reads: string[]
+
+    /** A provider whose files are `texts`; every read is counted. */
+    const withFiles = (texts: Record<string, string>) =>
+      new TemplateProvider(dir, async (filePath) => {
+        reads.push(filePath)
+        if (!(filePath in texts)) throw new Error(`ENOENT: ${filePath}`)
+        return texts[filePath]
+      })
+
+    setup(() => {
+      reads = []
+    })
+
+    teardown(async () => {
+      await vscode.commands.executeCommand("workbench.action.closeAllEditors")
+    })
+
+    test("puts a file's text in the prompt", async () => {
+      const example = path.join(path.dirname(dir), "user_spec.rb")
+      fs.writeFileSync(example, "describe User do\n  before { sign_in }\nend\n", "utf8")
+      write("add-tests", `Follow this example:\n{{file "${example}"}}\nTest:\n{{{code}}}`)
+      assert.strictEqual(
+        await templates.readTemplate("add-tests", { code: "class User; end", language: "ruby" }),
+        "Follow this example:\ndescribe User do\n  before { sign_in }\nend\n\nTest:\nclass User; end"
+      )
+    })
+
+    test("reads the editor's unsaved text, and a file not saved yet", async () => {
+      const example = path.join(path.dirname(dir), "conventions.md")
+      fs.writeFileSync(example, "on disk", "utf8")
+      const draft = path.join(path.dirname(dir), "draft.md")
+      write("custom", `{{file "${example}"}} | {{file "${draft}"}}`)
+
+      const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(example))
+      await editor.edit((edit) => edit.insert(new vscode.Position(0, 0), "unsaved, "))
+      const untitled = await vscode.window.showTextDocument(
+        await vscode.workspace.openTextDocument(vscode.Uri.file(draft).with({ scheme: "untitled" }))
+      )
+      await untitled.edit((edit) => edit.insert(new vscode.Position(0, 0), "new"))
+      try {
+        assert.strictEqual(await templates.readTemplate("custom", {}), "unsaved, on disk | new")
+      } finally {
+        await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor")
+        await vscode.window.showTextDocument(editor.document)
+        await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor")
+      }
+    })
+
+    test("does not take another version of the file, such as a diff view's, for it", async () => {
+      const example = path.join(path.dirname(dir), "conventions.md")
+      fs.writeFileSync(example, "working copy", "utf8")
+      write("custom", `{{file "${example}"}}`)
+      const provider = vscode.workspace.registerTextDocumentContentProvider("twinny-test-head", {
+        provideTextDocumentContent: () => "last commit"
+      })
+      try {
+        const head = await vscode.workspace.openTextDocument(vscode.Uri.file(example).with({ scheme: "twinny-test-head" }))
+        assert.strictEqual(head.uri.fsPath, vscode.Uri.file(example).fsPath)
+        assert.strictEqual(await templates.readTemplate("custom", {}), "working copy")
+      } finally {
+        provider.dispose()
+      }
+    })
+
+    test("gives nothing for a file it cannot read, and the rest still renders", async () => {
+      write("custom", `[{{file "${path.join(path.dirname(dir), "missing.md")}"}}] {{{code}}}`)
+      assert.strictEqual(await templates.readTemplate("custom", { code: "x" }), "[] x")
+    })
+
+    test("renders once, reading nothing, when the template names no file", async () => {
+      const provider = withFiles({})
+      write("custom", "{{{code}}}")
+      assert.strictEqual(await provider.readTemplate("custom", { code: "x" }), "x")
+      assert.deepStrictEqual(reads, [])
+    })
+
+    test("reads each file once however often it is named", async () => {
+      const provider = withFiles({ "a.md": "A" })
+      write("custom", "{{file \"a.md\"}}{{#each items}}{{file \"a.md\"}}{{/each}}{{file \" a.md \"}}")
+      assert.strictEqual(await provider.readTemplate("custom", { items: [1, 2] }), "AAAA")
+      assert.deepStrictEqual(reads, ["a.md"])
+    })
+
+    test("tests for a file with #if, and follows a branch a file opens", async () => {
+      const provider = withFiles({ "a.md": "yes", "b.md": "B" })
+      write("custom", "{{#if (file \"a.md\")}}{{file \"b.md\"}}{{else}}none{{/if}}")
+      assert.strictEqual(await provider.readTemplate("custom", {}), "B")
+      assert.deepStrictEqual(reads, ["a.md", "b.md"])
+
+      write("custom", "{{#if (file \"gone.md\")}}{{file \"b.md\"}}{{else}}none{{/if}}")
+      assert.strictEqual(await provider.readTemplate("custom", {}), "none")
+    })
+
+    test("puts a file's text in as it is, not as a template", async () => {
+      const provider = withFiles({ "a.hbs": "{{{code}}} & <b>" })
+      write("custom", "{{file \"a.hbs\"}}")
+      assert.strictEqual(await provider.readTemplate("custom", { code: "x" }), "{{{code}}} & <b>")
+    })
+
+    test("cuts a file longer than one attached to a chat may be", async () => {
+      const provider = withFiles({ "big.txt": "x".repeat(60000) + "tail" })
+      write("custom", "{{file \"big.txt\"}}")
+      const prompt = await provider.readTemplate("custom", {})
+      assert.ok(prompt.startsWith("x".repeat(60000)), prompt.slice(0, 20))
+      assert.ok(prompt.endsWith("\n[truncated: 4 more characters not shown]"), prompt.slice(-60))
+    })
+
+    test("gives nothing, and reads nothing, without a path", async () => {
+      const provider = withFiles({})
+      write("custom", "[{{file}}{{file 3}}{{file \"\"}}{{file \"  \"}}{{file missing}}]")
+      assert.strictEqual(await provider.readTemplate("custom", {}), "[]")
+      assert.deepStrictEqual(reads, [])
+    })
+
+    test("a path under ~/ is in the home folder", () => {
+      const home = path.join(path.sep, "home", "dev")
+      assert.strictEqual(expandHome("~/notes/style.md", home), path.join(home, "notes", "style.md"))
+      assert.strictEqual(expandHome("~\\style.md", home), path.join(home, "style.md"))
+      assert.strictEqual(expandHome("docs/~/style.md", home), "docs/~/style.md")
+      assert.strictEqual(expandHome("~other/style.md", home), "~other/style.md")
     })
   })
 
