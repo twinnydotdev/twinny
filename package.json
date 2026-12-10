@@ -468,7 +468,8 @@
             "pt",
             "ru",
             "ko",
-            "nl"
+            "nl",
+            "ar-EG"
           ],
           "enumDescriptions": [
             "English",
@@ -483,7 +484,8 @@
             "Portuguese",
             "Russian",
             "Korean",
-            "Dutch"
+            "Dutch",
+            "Arabic"
           ],
           "default": "en",
           "markdownDescription": "Sets the locale for Twinny. The default is `en` (English)."

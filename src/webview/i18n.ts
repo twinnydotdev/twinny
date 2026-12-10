@@ -1,6 +1,7 @@
 import { initReactI18next } from "react-i18next"
 import i18n from "i18next"
 
+import arEG from "./assets/locales/ar-EG.json"
 import de from "./assets/locales/de.json"
 import en from "./assets/locales/en.json"
 import es from "./assets/locales/es.json"
@@ -21,6 +22,7 @@ i18n.use(initReactI18next).init({
   // like `feat/x` as `feat&#x2F;x`.
   interpolation: { escapeValue: false },
   resources: {
+    "ar-EG": { translation: arEG },
     de: { translation: de },
     en: { translation: en },
     es: { translation: es },
@@ -37,7 +39,7 @@ i18n.use(initReactI18next).init({
   },
   detection: {
     order: ["localStorage"],
-    availableLanguages: ["en", "zh-CN", "zh-HK", "ja", "es", "es-CL", "de", "fr", "it", "pt", "ru", "ko", "nl"]
+    availableLanguages: ["en", "zh-CN", "zh-HK", "ja", "es", "es-CL", "de", "fr", "it", "pt", "ru", "ko", "nl", "ar-EG"]
   }
 })
 
