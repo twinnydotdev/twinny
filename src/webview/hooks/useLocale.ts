@@ -10,6 +10,8 @@ export const useLocale = () => {
 
   const applyLocale = (next: string) => {
     i18next.changeLanguage(next)
+    // Lets the stylesheet and screen readers know the language of the text.
+    document.documentElement.lang = next
     setLocale(next)
     // Remounting the tree is how translated strings baked into component
     // state get refreshed.
