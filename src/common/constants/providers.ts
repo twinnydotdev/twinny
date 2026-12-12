@@ -1,5 +1,6 @@
 export const OPEN_AI_COMPATIBLE_PROVIDERS = {
   LiteLLM: "litellm",
+  Airub: "airub",
   Deepseek: "deepseek",
   DemonRoute: "demonroute",
   LMStudio: "lmstudio",
@@ -33,6 +34,7 @@ export const DEFAULT_GATEWAY_PORT = 8765
 
 /** How each provider is named in the UI. */
 export const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
+  [API_PROVIDERS.Airub]: "airub",
   [API_PROVIDERS.Anthropic]: "Anthropic",
   [API_PROVIDERS.Cohere]: "Cohere",
   [API_PROVIDERS.Deepseek]: "DeepSeek",

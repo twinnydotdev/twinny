@@ -67,6 +67,7 @@
   "placeholder": "Twinnyは今日どのようにお手伝いしましょうか？",
   "port": "ポート",
   "port-placeholder": "ポート番号を入力してください。例: '11434'",
+  "preset-airub": "GPT、Claude、Gemini、Grok を1つのキーで利用できます。支払いはルーブルです。airub.ru のAPIキーが必要です。",
   "preset-demonroute": "オープンウェイトのチャットモデルを1つのキーで利用できます。demonroute.com のAPIキーが必要です。",
   "protocol": "プロトコル",
   "provider": "インターフェースプロバイダー",

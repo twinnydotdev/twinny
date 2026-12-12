@@ -67,6 +67,7 @@
   "placeholder": "Comment twinny peut-il vous aider aujourd'hui ?",
   "port": "Port",
   "port-placeholder": "Entrez un numéro de port ex. '11434'",
+  "preset-airub": "GPT, Claude, Gemini et Grok avec une seule clé, paiement en roubles. Nécessite une clé API obtenue sur airub.ru.",
   "preset-demonroute": "Modèles de chat à poids ouverts avec une seule clé. Nécessite une clé API de demonroute.com.",
   "protocol": "Protocole",
   "provider": "Fournisseur",

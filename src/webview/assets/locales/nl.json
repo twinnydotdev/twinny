@@ -67,6 +67,7 @@
   "placeholder": "Hoe kan twinny je vandaag helpen?",
   "port": "Poort",
   "port-placeholder": "Voer een poortnummer in bijv. '11434'",
+  "preset-airub": "GPT, Claude, Gemini en Grok via één sleutel, betalen in roebels. Vereist een API sleutel van airub.ru.",
   "preset-demonroute": "Chatmodellen met open gewichten via één sleutel. Vereist een API sleutel van demonroute.com.",
   "protocol": "Protocol",
   "provider": "Provider",
