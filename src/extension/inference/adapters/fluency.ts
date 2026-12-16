@@ -41,6 +41,31 @@ export const supportsStreaming = (provider: TwinnyProvider): boolean => {
 }
 
 /**
+ * Google's rolling model aliases move to a new model when Google releases
+ * one, so they are not in fluency.js's bundled catalogue. Registering them
+ * with the client keeps its model validation and streaming check happy; the
+ * alias itself is still what is sent to Google.
+ */
+export const GEMINI_ROLLING_ALIASES = [
+  "gemini-flash-latest",
+  "gemini-flash-lite-latest",
+  "gemini-pro-latest"
+]
+
+export const registerGeminiRollingAliases = (client: TokenJS): void => {
+  const known = catalogue.gemini.models as readonly string[]
+  for (const name of GEMINI_ROLLING_ALIASES) {
+    if (known.includes(name)) continue
+    client.extendModelList("gemini", name, {
+      streaming: true,
+      json: true,
+      toolCalls: true,
+      images: true
+    })
+  }
+}
+
+/**
  * A message whose content is only text parts, as a plain string. The
  * extension builds every message as parts (text, plus images when attached);
  * the SDKs accept that for images, but Mistral rejects a parts list for
@@ -264,6 +289,9 @@ export async function* fluencyChat(
   request: ChatRequest,
   options?: InferenceOptions
 ): AsyncGenerator<ChatChunk> {
+  if (config.provider === API_PROVIDERS.Gemini) {
+    registerGeminiRollingAliases(client)
+  }
   const messages = request.messages
   if (supportsStreaming(config)) {
     const body = buildStreamingRequest(config, messages, request)
