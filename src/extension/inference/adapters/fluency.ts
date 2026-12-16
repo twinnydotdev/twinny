@@ -53,7 +53,9 @@ export const GEMINI_ROLLING_ALIASES = [
 ]
 
 export const registerGeminiRollingAliases = (client: TokenJS): void => {
+  const known = catalogue.gemini.models as readonly string[]
   for (const name of GEMINI_ROLLING_ALIASES) {
+    if (known.includes(name)) continue
     client.extendModelList("gemini", name, {
       streaming: true,
       json: true,
