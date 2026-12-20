@@ -264,13 +264,27 @@ export class CompletionFormatter {
       const nextLineIndex = this.cursorPosition.line + i
       if (nextLineIndex >= lineCount) break
 
-      const nextLineNormalized = this.normalize(
-        this.editor.document.lineAt(nextLineIndex).text
-      )
-      if (nextLineNormalized && nextLineNormalized === originalNormalized) {
-        this.completion = ""
-        break
+      const nextLine = this.editor.document.lineAt(nextLineIndex)
+      if (this.normalize(nextLine.text) !== originalNormalized) continue
+
+      // Two wrapped calls can share an opener like `when(` but have different arguments.
+      if (
+        nextLineIndex + 1 < lineCount &&
+        !/^(?:if|for|while|switch|catch)\($/.test(originalNormalized) &&
+        /^[a-zA-Z_$][\w$]*(?:\.[\w$]+)*\($/.test(originalNormalized)
+      ) {
+        const continuation = this.editor.document.lineAt(nextLineIndex + 1)
+        if (
+          /^[\w$("'`[{]/.test(continuation.text.trimStart()) &&
+          continuation.firstNonWhitespaceCharacterIndex >
+            nextLine.firstNonWhitespaceCharacterIndex
+        ) {
+          continue
+        }
       }
+
+      this.completion = ""
+      break
     }
 
     return this

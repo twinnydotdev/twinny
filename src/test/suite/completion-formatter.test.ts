@@ -94,6 +94,43 @@ suite("Completion formatter", () => {
     assert.strictEqual(completionFormatter.format("line2"), "")
   })
 
+  test("keeps a call opener when the matching line has indented arguments", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      content: "\nwhen(\n  () => repo.get(),\n).thenAnswer(reply);"
+    })
+    editor = await vscode.window.showTextDocument(document)
+    const formatter = new CompletionFormatter(editor, new vscode.Position(0, 0))
+
+    assert.strictEqual(formatter.format("when("), "when(")
+    assert.strictEqual(formatter.format("() => repo.get(),"), "")
+  })
+
+  test("still rejects a repeated call opener without a continuation", async () => {
+    const document = await vscode.workspace.openTextDocument({ content: "\nwhen(" })
+    editor = await vscode.window.showTextDocument(document)
+    const formatter = new CompletionFormatter(editor, new vscode.Position(0, 0))
+
+    assert.strictEqual(formatter.format("when("), "")
+  })
+
+  test("does not exempt control flow, empty calls or comments", async () => {
+    for (const [opener, next] of [
+      ["if(", "condition"],
+      ["for(", "let i = 0;"],
+      ["when(", ");"],
+      ["when(", "// no arguments"],
+      ["when(", "/* comment */"]
+    ]) {
+      const document = await vscode.workspace.openTextDocument({
+        content: `\n${opener}\n  ${next}`
+      })
+      editor = await vscode.window.showTextDocument(document)
+      const formatter = new CompletionFormatter(editor, new vscode.Position(0, 0))
+
+      assert.strictEqual(formatter.format(opener), "")
+    }
+  })
+
   test("strips an echoed copy of the text before the cursor", async () => {
     const document = await vscode.workspace.openTextDocument({
       content: "const x = foo(",
