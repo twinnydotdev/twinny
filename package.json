@@ -859,7 +859,7 @@
     "mocha": "^10.3.0",
     "rimraf": "^5.0.5",
     "style-loader": "^3.3.3",
-    "tree-sitter-wasms": "^0.1.7",
+    "tree-sitter-wasms": "^0.1.13",
     "ts-loader": "^9.5.1",
     "typescript": "^4.7.4",
     "web-tree-sitter": "^0.22.1"
