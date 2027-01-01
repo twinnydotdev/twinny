@@ -391,3 +391,14 @@ hr {
   border: 0;
   border-top: 1px solid var(--tw-rule-soft);
 }
+
+/*
+ * Arabic. The layout stays left-to-right, as VS Code's own does, but each
+ * block of text takes its base direction from its first strong letter, so a
+ * sentence that mixes Arabic with a Latin name (twinny, MCP, an API) reads in
+ * the right order. Code keeps the normal rules.
+ */
+:root:lang(ar) :where(p, div, span, button, label, li, h1, h2, h3, h4, summary, a):not(pre *, code *),
+:root:lang(ar) :where(p, div, span):not(pre *, code *)::before {
+  unicode-bidi: plaintext;
+}
